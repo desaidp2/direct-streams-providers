@@ -5,6 +5,7 @@
 const assert = require("assert");
 const { qualityRank, sortByQuality, withTimeout, fetchWithTimeout, TtlCache } = require("./src/shared/provider-utils");
 const { parseMasterPlaylist } = require("./src/shared/hls-master-playlist-parser");
+const { parseAudioRenditions } = require("./src/7movies");
 const { b64decode, utf8decode, keystream, decryptSources } = require("./src/movy/mvm1-byte-codecs");
 
 async function run() {
@@ -49,6 +50,26 @@ async function run() {
     { url: "https://cdn/x/audio.m3u8", width: null, height: null, bandwidth: 100000 },
   ]);
   console.log("✓ HLS parser reads RESOLUTION (old regex labelled every variant Auto)");
+
+  // --- 7Movies: preserve alternate audio rendition groups from HLS master playlists
+  const audioMaster = [
+    "#EXTM3U",
+    '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="English",LANGUAGE="en",DEFAULT=YES,AUTOSELECT=YES,URI="en.m3u8"',
+    '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="Hindi",LANGUAGE="hi",DEFAULT=NO,AUTOSELECT=YES,URI="hi.m3u8"',
+    '#EXT-X-STREAM-INF:BANDWIDTH=2500000,RESOLUTION=1920x1080,AUDIO="aud"',
+    "video/1080p.m3u8",
+  ].join("\\n");
+  assert.deepStrictEqual(parseAudioRenditions(audioMaster), [
+    { name: "English", language: "en", isDefault: true },
+    { name: "Hindi", language: "hi", isDefault: false },
+  ]);
+  assert.deepStrictEqual(parseAudioRenditions([
+    "#EXTM3U",
+    '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="unused",NAME="Hindi",LANGUAGE="hi"',
+    '#EXT-X-STREAM-INF:BANDWIDTH=1000000',
+    "video.m3u8",
+  ].join("\\n")), [], "unreferenced audio groups must not be advertised");
+  console.log("✓ 7Movies: linked HLS English/Hindi audio renditions detected; unreferenced groups ignored");
 
   // --- 7Movies: a 404 is not retried; a 429 is
   const realFetch = global.fetch;
