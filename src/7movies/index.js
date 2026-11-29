@@ -164,7 +164,7 @@ function parseHlsAttributes(input) {
 // Keeping the master playlist intact is essential: expanding to a video-only variant
 // URL discards the EXT-X-MEDIA declarations that let the player switch audio tracks.
 function parseAudioRenditions(playlistText) {
-  const lines = String(playlistText || "").split(/\\r?\\n/);
+  const lines = String(playlistText || "").split(/\r?\n/);
   const groups = new Map();
   const referencedGroups = new Set();
 
