@@ -58,7 +58,7 @@ async function run() {
     '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="Hindi",LANGUAGE="hi",DEFAULT=NO,AUTOSELECT=YES,URI="hi.m3u8"',
     '#EXT-X-STREAM-INF:BANDWIDTH=2500000,RESOLUTION=1920x1080,AUDIO="aud"',
     "video/1080p.m3u8",
-  ].join("\\n");
+  ].join("\n");
   assert.deepStrictEqual(parseAudioRenditions(audioMaster), [
     { name: "English", language: "en", isDefault: true },
     { name: "Hindi", language: "hi", isDefault: false },
@@ -68,7 +68,7 @@ async function run() {
     '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="unused",NAME="Hindi",LANGUAGE="hi"',
     '#EXT-X-STREAM-INF:BANDWIDTH=1000000',
     "video.m3u8",
-  ].join("\\n")), [], "unreferenced audio groups must not be advertised");
+  ].join("\n")), [], "unreferenced audio groups must not be advertised");
   console.log("✓ 7Movies: linked HLS English/Hindi audio renditions detected; unreferenced groups ignored");
 
   // --- 7Movies: a 404 is not retried; a 429 is
