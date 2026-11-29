@@ -149,6 +149,58 @@ function mapSubtitles(captions) {
   return out;
 }
 
+// Parse HLS attribute lists without splitting commas inside quoted strings.
+function parseHlsAttributes(input) {
+  const attrs = {};
+  const re = /([A-Z0-9-]+)=("(?:[^"\\\\]|\\\\.)*"|[^,]*)/gi;
+  let match;
+  while ((match = re.exec(input)) !== null) {
+    let value = match[2].trim();
+    if (value.startsWith('"') && value.endsWith('"')) value = value.slice(1, -1).replace(/\\\\(["\\\\])/g, "$1");
+    attrs[match[1].toUpperCase()] = value;
+  }
+  return attrs;
+}
+
+// Only report renditions that are actually linked to a video variant's AUDIO group.
+// Keeping the master playlist intact is essential: expanding to a video-only variant
+// URL discards the EXT-X-MEDIA declarations that let the player switch audio tracks.
+function parseAudioRenditions(playlistText) {
+  const lines = String(playlistText || "").split(/\\r?\\n/);
+  const groups = new Map();
+  const referencedGroups = new Set();
+
+  for (const line of lines) {
+    if (line.startsWith("#EXT-X-MEDIA:")) {
+      const attrs = parseHlsAttributes(line.slice("#EXT-X-MEDIA:".length));
+      if (attrs.TYPE === "AUDIO" && attrs["GROUP-ID"]) {
+        const group = groups.get(attrs["GROUP-ID"]) || [];
+        const language = String(attrs.LANGUAGE || "").toLowerCase();
+        const label = attrs.NAME || language || "Unknown";
+        const code = LANG_CODES[language] || (language ? language.split("-")[0] : "");
+        group.push({ name: label, language: code || "und", isDefault: attrs.DEFAULT === "YES" });
+        groups.set(attrs["GROUP-ID"], group);
+      }
+    } else if (line.startsWith("#EXT-X-STREAM-INF:")) {
+      const attrs = parseHlsAttributes(line.slice("#EXT-X-STREAM-INF:".length));
+      if (attrs.AUDIO) referencedGroups.add(attrs.AUDIO);
+    }
+  }
+
+  const tracks = [];
+  const seen = new Set();
+  for (const groupId of referencedGroups) {
+    for (const track of groups.get(groupId) || []) {
+      const key = track.language + "|" + track.name;
+      if (!seen.has(key)) {
+        seen.add(key);
+        tracks.push(track);
+      }
+    }
+  }
+  return tracks;
+}
+
 function playbackHeaders(qualityData, streamData) {
   const src = Object.assign(
     {},
@@ -181,6 +233,26 @@ async function expandPlaylist(playlistUrl, headers, subtitles, title) {
     const text = await fetchText(playlistUrl, headers);
     const parsed = parseMasterPlaylist(text, playlistUrl);
     const variants = [];
+    const audioTracks = parseAudioRenditions(text);
+
+    // Preserve the master URL whenever alternate audio is present. A child
+    // variant playlist can no longer see the master EXT-X-MEDIA audio groups.
+    if (audioTracks.length) {
+      const audioNames = audioTracks.map((track) => track.name);
+      const audioLabel = "Audio: " + audioNames.join(", ");
+      return [{
+        name: "7Movies - Auto",
+        title: title + " - Auto HLS - " + audioLabel,
+        url: playlistUrl,
+        quality: "Auto",
+        headers,
+        behaviorHints: {
+          notWebReady: true,
+          proxyHeaders: { request: headers },
+        },
+        subtitles,
+      }];
+    }
 
     for (let i = 0; i < parsed.length; i++) {
       const resolvedUrl = parsed[i].url;
@@ -331,5 +403,5 @@ async function getStreams(tmdbId, mediaType, season, episode) {
   }
 }
 
-module.exports = { getStreams };
+module.exports = { getStreams, parseAudioRenditions };
 
