@@ -152,12 +152,10 @@ function mapSubtitles(captions) {
 // Parse HLS attribute lists without splitting commas inside quoted strings.
 function parseHlsAttributes(input) {
   const attrs = {};
-  const re = /([A-Z0-9-]+)=("(?:[^"\\\\]|\\\\.)*"|[^,]*)/gi;
+  const re = /([A-Z0-9-]+)=("([^"]*)"|[^,]*)/gi;
   let match;
   while ((match = re.exec(input)) !== null) {
-    let value = match[2].trim();
-    if (value.startsWith('"') && value.endsWith('"')) value = value.slice(1, -1).replace(/\\\\(["\\\\])/g, "$1");
-    attrs[match[1].toUpperCase()] = value;
+    attrs[match[1].toUpperCase()] = (match[3] !== undefined ? match[3] : match[2]).trim();
   }
   return attrs;
 }
