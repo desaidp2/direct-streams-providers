@@ -29,6 +29,31 @@ function isAllowedSource(url, hosts) {
   return hosts.includes(hostname);
 }
 
+/**
+ * Explicit EasyProxy extractor selection for the six installed extractors.
+ * Unknown hosts are left to EasyProxy's automatic detection.
+ */
+function getExtractorHost(url) {
+  let hostname;
+  try {
+    hostname = new URL(url).hostname.toLowerCase();
+  } catch (_) {
+    return "";
+  }
+
+  if (hostname === "vidfast.vc" || hostname === "www.vidfast.vc") return "vidfast";
+  if (hostname === "vidlink.pro" || hostname === "www.vidlink.pro") return "vidlink";
+  if (/(^|\\.)vidmoly\\.[a-z]{2,}$/.test(hostname)) return "vidmoly";
+  if (
+    hostname === "vidoza.net" || hostname.endsWith(".vidoza.net") ||
+    hostname === "vidoza.in" || hostname.endsWith(".vidoza.in") ||
+    hostname === "videzz.net" || hostname.endsWith(".videzz.net")
+  ) return "vidoza";
+  if (hostname === "vidsonic.net" || hostname.endsWith(".vidsonic.net") || hostname === "vixeo.io" || hostname.endsWith(".vixeo.io")) return "vidsonic";
+  if (hostname === "vidxgo.co" || hostname.endsWith(".vidxgo.co")) return "vidxgo";
+  return "";
+}
+
 function normalizeResult(payload) {
   if (!payload || typeof payload !== "object") return null;
   const candidates = [
@@ -73,6 +98,8 @@ async function resolveWithEasyProxy(sourceUrl) {
   const requestUrl = new URL("/extractor/video", config.base);
   requestUrl.searchParams.set("d", sourceUrl);
   requestUrl.searchParams.set("redirect_stream", "false");
+  const extractorHost = getExtractorHost(sourceUrl);
+  if (extractorHost) requestUrl.searchParams.set("host", extractorHost);
   if (config.password) requestUrl.searchParams.set("api_password", config.password);
 
   const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
@@ -91,4 +118,4 @@ async function resolveWithEasyProxy(sourceUrl) {
   }
 }
 
-module.exports = { getConfig, isAllowedSource, normalizeResult, resolveWithEasyProxy };
+module.exports = { getConfig, getExtractorHost, isAllowedSource, normalizeResult, resolveWithEasyProxy };
