@@ -45,7 +45,7 @@ The Stremio router can optionally resolve an authorized provider embed page thro
 Set these environment variables on the add-on service:
 
 - `EASYPROXY_BASE_URL` — your EasyProxy origin, for example `https://easyproxy.example.com`.
-- `EASYPROXY_ALLOWED_HOSTS` — comma-separated exact HTTPS hostnames that you own or are authorized to use, e.g. `media.example.com,player.example.net`.
+- `EASYPROXY_ALLOWED_HOSTS` — comma-separated exact HTTPS hostnames that you own or are authorized to use. Include only the actual source hosts you are permitted to access, for example `vidfast.vc,vidlink.pro,vidmoly.to,vidoza.net,vidsonic.net,v.vidxgo.co` (adjust these to match the embed URLs you receive).
 - `EASYPROXY_API_PASSWORD` — optional EasyProxy API password, if enabled on your instance.
 
 A provider opts in by returning a source-page URL separately from its current direct `url`:
@@ -58,7 +58,7 @@ A provider opts in by returning a source-page URL separately from its current di
 }
 ```
 
-EasyProxy is queried through `/extractor/video?d=...&redirect_stream=false`. The returned media URL and request headers are passed to Stremio via `behaviorHints.proxyHeaders.request`. If extraction fails or the source host is not allowlisted, the provider's original stream remains available. The add-on does not infer that an iframe/player page is a direct media URL.
+The adapter recognizes the six installed EasyProxy extractors and passes the matching `host` value for VidFast, VidLink, VidMoly, Vidoza, VidSonic, and VidXgo; unknown hosts use EasyProxy auto-detection. EasyProxy is queried through `/extractor/video?d=...&redirect_stream=false`. The returned media URL and request headers are passed to Stremio via `behaviorHints.proxyHeaders.request`. If extraction fails or the source host is not allowlisted, the provider's original stream remains available. The add-on does not infer that an iframe/player page is a direct media URL.
 
 ## ✨ Features & Engineering Optimizations
 
