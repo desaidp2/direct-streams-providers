@@ -179,7 +179,7 @@ function mapSubtitles(rawSubs, baseUrl) {
  */
 function createVidRiftExternalStream(type, tmdbId, season, episode) {
   const id = String(tmdbId || "").trim();
-  if (!/^\\d+$/.test(id)) return null;
+  if (!/^\d+$/.test(id)) return null;
   let route;
   if (type === "tv" || type === "series") {
     const s = Math.max(1, parseInt(season, 10) || 1);
