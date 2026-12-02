@@ -38,6 +38,28 @@ Tested and verified live on **onn. 4K Plus Streaming (Android TV)** running Nuvi
 - **Movy** — resolves movy.sx's stream API (api.wecollege.net). Custom seed handshake ("mvm1") decrypted using 100% pure ECMAScript byte codecs (QuickJS/Hermes safe). Direct HLS up to 2160p (4K) with subtitle tracks. Asks the site's 13 original-audio servers in the site's order (Miami + Boise first, then a sliding window of 3), so titles only the fallback servers carry (e.g. Reno 900p) are found too. See [Movy server fallback](docs/movy-server-fallback.md).
 - **FlyStream** — resolves flystream.net's JSON stream API (`/api/streams`), ported from the hostreamio Dart `FlyStreamScraper`: title/year/IMDb looked up from the TMDB id, one row per HLS quality plus an **Auto** row (sources tagged `S1`, `S2`, …), with the challenge-browser session cookies forwarded to ExoPlayer (`reauth=session`). Needs the self-hosted companion (a Raspberry Pi or any Linux box running `server.js`). See [FlyStream Companion Guide](docs/flystream-companion.md).
 
+## EasyProxy integration (opt-in)
+
+The Stremio router can optionally resolve an authorized provider embed page through your own EasyProxy instance. It is deliberately disabled unless all settings below are configured, and a provider must explicitly return an `extractorUrl` field. Existing direct MP4/HLS/DASH URLs are not sent to EasyProxy.
+
+Set these environment variables on the add-on service:
+
+- `EASYPROXY_BASE_URL` — your EasyProxy origin, for example `https://easyproxy.example.com`.
+- `EASYPROXY_ALLOWED_HOSTS` — comma-separated exact HTTPS hostnames that you own or are authorized to use, e.g. `media.example.com,player.example.net`.
+- `EASYPROXY_API_PASSWORD` — optional EasyProxy API password, if enabled on your instance.
+
+A provider opts in by returning a source-page URL separately from its current direct `url`:
+
+```js
+{
+  name: "My authorized source",
+  extractorUrl: "https://media.example.com/embed/asset-123",
+  url: "https://media.example.com/fallback.mp4"
+}
+```
+
+EasyProxy is queried through `/extractor/video?d=...&redirect_stream=false`. The returned media URL and request headers are passed to Stremio via `behaviorHints.proxyHeaders.request`. If extraction fails or the source host is not allowlisted, the provider's original stream remains available. The add-on does not infer that an iframe/player page is a direct media URL.
+
 ## ✨ Features & Engineering Optimizations
 
 ### 1. ExoPlayer Native Header Forwarding (`behaviorHints`)
