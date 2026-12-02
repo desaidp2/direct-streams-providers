@@ -1,0 +1,22 @@
+name: VidRift fallback check
+
+on:
+  push:
+    branches:
+      - feature/7movies-vidrift-multiserver
+  pull_request:
+    branches:
+      - movy-easyproxy-test
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci --omit=optional
+      - run: npm run build
+      - run: node test-vidrift-link.js
