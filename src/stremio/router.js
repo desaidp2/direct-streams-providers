@@ -174,6 +174,29 @@ function mapSubtitles(rawSubs, baseUrl) {
 }
 
 /**
+ * 7Movies' current public player is VidRift. Its documented embed is a browser
+ * player (not a direct media URL); keep it as an explicit Stremio external link
+ * so users can select its five server families without replacing direct streams.
+ */
+function createVidRiftExternalStream(type, tmdbId, season, episode) {
+  const id = String(tmdbId || "").trim();
+  if (!/^\d+$/.test(id)) return null;
+  let route;
+  if (type === "tv" || type === "series") {
+    const s = Math.max(1, parseInt(season, 10) || 1);
+    const ep = Math.max(1, parseInt(episode, 10) || 1);
+    route = "/embed/tv/" + id + "/" + s + "/" + ep;
+  } else {
+    route = "/embed/movie/" + id;
+  }
+  return {
+    name: "7Movies - VidRift (multi-server)",
+    title: "Open in browser: Atlas, Titan, Lyra, Vela, Evion; 4K files may be listed under Downloads",
+    externalUrl: "https://embed.vidrift.net" + route + "?download=1",
+  };
+}
+
+/**
  * Transforms internal provider streams to Stremio Stream objects.
  * Providers attach one shared subtitle array to all their streams; `subMemo` (one per
  * response) maps each distinct array once, so S streams x T subtitles cost O(S + T)
@@ -192,18 +215,21 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   const subCount = subtitles.length ? ` | 💬 ${subtitles.length} subs` : "";
   const directTag = "⚡ Direct CDN (No Debrid)";
 
-  return {
-    name: `[DirectStreams]\n${s.name || providerTag}`,
-    title: `${s.title || s.quality || "Stream"}\n${directTag}${subCount}`,
-    url: resolveVariantUrl(s.url, baseUrl),
-    behaviorHints: s.behaviorHints || {
-      notWebReady: true,
-      proxyHeaders: {
-        request: s.headers || {},
-      },
-    },
-    subtitles: subtitles,
+  const stream = {
+    name: "[DirectStreams]\n" + (s.name || providerTag),
+    title: s.externalUrl ? (s.title || s.name || "Open external player") : (s.title || s.quality || "Stream") + "\n" + directTag + subCount,
+    subtitles,
   };
+  if (typeof s.externalUrl === "string" && /^https:\/\//i.test(s.externalUrl)) {
+    stream.externalUrl = s.externalUrl;
+    return stream;
+  }
+  stream.url = resolveVariantUrl(s.url, baseUrl);
+  stream.behaviorHints = s.behaviorHints || {
+    notWebReady: true,
+    proxyHeaders: { request: s.headers || {} },
+  };
+  return stream;
 }
 
 /**
@@ -248,6 +274,11 @@ async function resolveStreams(type, rawId, baseUrl) {
         streams.push(toStremioStream(s, PROVIDERS[i].tag, baseUrl, subMemo));
       }
     }
+
+    // Browser fallback: expose VidRift's documented server picker without
+    // pretending its iframe URL is a directly playable video stream.
+    const vidRiftLink = createVidRiftExternalStream(normType, tmdbId, season, episode);
+    if (vidRiftLink) streams.push(toStremioStream(vidRiftLink, "7Movies", baseUrl, subMemo));
 
     return { streams };
   } catch (err) {
@@ -419,6 +450,8 @@ async function route(path, query = {}, baseUrl = "", requestInfo = {}) {
 
 module.exports = {
   injectCompanionUrl,
+  createVidRiftExternalStream,
+  toStremioStream,
   MANIFEST,
   CORS_HEADERS,
   route,
