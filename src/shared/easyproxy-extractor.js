@@ -43,7 +43,8 @@ function getExtractorHost(url) {
 
   if (hostname === "vidfast.vc" || hostname === "www.vidfast.vc") return "vidfast";
   if (hostname === "vidlink.pro" || hostname === "www.vidlink.pro") return "vidlink";
-  if (/(^|\\.)vidmoly\\.[a-z]{2,}$/.test(hostname)) return "vidmoly";
+  const labels = hostname.split(".");
+  if (labels.length >= 2 && labels[labels.length - 2] === "vidmoly" && /^[a-z]{2,}$/.test(labels[labels.length - 1])) return "vidmoly";
   if (
     hostname === "vidoza.net" || hostname.endsWith(".vidoza.net") ||
     hostname === "vidoza.in" || hostname.endsWith(".vidoza.in") ||
