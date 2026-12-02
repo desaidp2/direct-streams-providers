@@ -185,14 +185,14 @@ function createVidRiftExternalStream(type, tmdbId, season, episode) {
   if (type === "tv" || type === "series") {
     const s = Math.max(1, parseInt(season, 10) || 1);
     const ep = Math.max(1, parseInt(episode, 10) || 1);
-    route = \`/embed/tv/\${id}/\${s}/\${ep}\`;
+    route = "/embed/tv/" + id + "/" + s + "/" + ep;
   } else {
-    route = \`/embed/movie/\${id}\`;
+    route = "/embed/movie/" + id;
   }
   return {
     name: "7Movies - VidRift (multi-server)",
     title: "Open in browser: Atlas, Titan, Lyra, Vela, Evion; 4K files may be listed under Downloads",
-    externalUrl: \`https://embed.vidrift.net\${route}?download=1\`,
+    externalUrl: "https://embed.vidrift.net" + route + "?download=1",
   };
 }
 
@@ -216,8 +216,8 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   const directTag = "⚡ Direct CDN (No Debrid)";
 
   const stream = {
-    name: \`[DirectStreams]\n\${s.name || providerTag}\`,
-    title: \`\${s.title || s.quality || "Stream"}\n\${directTag}\${subCount}\`,
+    name: "[DirectStreams]\n" + (s.name || providerTag),
+    title: (s.title || s.quality || "Stream") + "\n" + directTag + subCount,
     subtitles,
   };
   if (typeof s.externalUrl === "string" && /^https:\/\//i.test(s.externalUrl)) {
@@ -229,7 +229,7 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
     notWebReady: true,
     proxyHeaders: { request: s.headers || {} },
   };
-  return stream;;
+  return stream;;;
 }
 
 /**
