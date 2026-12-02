@@ -74,12 +74,12 @@ async function main() {
     );
     console.log("✓ EasyProxy adapter tests passed");
   } finally {
-    for (const key of ["EASYPROXY_BASE_URL", "EASYPROXY_ALLOWED_HOSTS", "EASYPROXY_API_PASSWORD"]) {
-      if (saved[key.replace("EASYPROXY_", "").toLowerCase()] === undefined) delete process.env[key];
-    }
-    process.env.EASYPROXY_BASE_URL = saved.base;
-    process.env.EASYPROXY_ALLOWED_HOSTS = saved.hosts;
-    process.env.EASYPROXY_API_PASSWORD = saved.password;
+    if (saved.base === undefined) delete process.env.EASYPROXY_BASE_URL;
+    else process.env.EASYPROXY_BASE_URL = saved.base;
+    if (saved.hosts === undefined) delete process.env.EASYPROXY_ALLOWED_HOSTS;
+    else process.env.EASYPROXY_ALLOWED_HOSTS = saved.hosts;
+    if (saved.password === undefined) delete process.env.EASYPROXY_API_PASSWORD;
+    else process.env.EASYPROXY_API_PASSWORD = saved.password;
     global.fetch = saved.fetch;
   }
 }
