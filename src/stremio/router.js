@@ -270,7 +270,7 @@ async function resolveStreams(type, rawId, baseUrl) {
     for (let i = 0; i < PROVIDERS.length; i++) {
       const list = results[i];
       if (!Array.isArray(list)) continue;
-      for (const original of list) {
+      const resolvedList = await Promise.all(list.map(async (original) => {
         let s = original;
         // Providers opt in explicitly with extractorUrl. Existing direct media URLs
         // are left untouched; EasyProxy only sees source-page hosts on its allowlist.
@@ -294,6 +294,9 @@ async function resolveStreams(type, rawId, baseUrl) {
             console.warn("[EasyProxy] Optional extraction failed:", error && error.message ? error.message : error);
           }
         }
+        return s;
+      }));
+      for (const s of resolvedList) {
         streams.push(toStremioStream(s, PROVIDERS[i].tag, baseUrl, subMemo));
       }
     }
