@@ -217,7 +217,7 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
 
   const stream = {
     name: "[DirectStreams]\n" + (s.name || providerTag),
-    title: (s.title || s.quality || "Stream") + "\n" + directTag + subCount,
+    title: s.externalUrl ? (s.title || s.name || "Open external player") : (s.title || s.quality || "Stream") + "\n" + directTag + subCount,
     subtitles,
   };
   if (typeof s.externalUrl === "string" && /^https:\/\//i.test(s.externalUrl)) {
@@ -229,7 +229,7 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
     notWebReady: true,
     proxyHeaders: { request: s.headers || {} },
   };
-  return stream;;;
+  return stream;
 }
 
 /**
