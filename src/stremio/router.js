@@ -174,6 +174,28 @@ function mapSubtitles(rawSubs, baseUrl) {
 }
 
 /**
+ * VidRift is a browser-only fallback, not a native media stream. Keep it available
+ * as an explicit externalUrl so users can still open the multi-server player.
+ */
+function createVidRiftExternalStream(type, tmdbId, season, episode) {
+  const id = String(tmdbId || "").trim();
+  if (!/^\\d+$/.test(id)) return null;
+  let route;
+  if (type === "tv" || type === "series") {
+    const s = Math.max(1, parseInt(season, 10) || 1);
+    const ep = Math.max(1, parseInt(episode, 10) || 1);
+    route = "/embed/tv/" + id + "/" + s + "/" + ep;
+  } else {
+    route = "/embed/movie/" + id;
+  }
+  return {
+    name: "7Movies - VidRift (multi-server)",
+    title: "Open in browser: multi-server player (not in-app playback)",
+    externalUrl: "https://embed.vidrift.net" + route + "?download=1",
+  };
+}
+
+/**
  * Transforms internal provider streams to Stremio Stream objects.
  * Providers attach one shared subtitle array to all their streams; `subMemo` (one per
  * response) maps each distinct array once, so S streams x T subtitles cost O(S + T)
@@ -252,7 +274,10 @@ async function resolveStreams(type, rawId, baseUrl) {
       }
     }
 
-    // Only emit direct media URLs. Browser/iframe player pages are not Stremio streams.
+    // Preserve the VidRift browser player as a fallback alongside any direct streams.
+    // Stremio will open this entry externally; it is not native in-app playback.
+    const vidRiftLink = createVidRiftExternalStream(normType, tmdbId, season, episode);
+    if (vidRiftLink) streams.push(toStremioStream(vidRiftLink, "7Movies", baseUrl, subMemo));
 
     return { streams };
   } catch (err) {
@@ -424,6 +449,7 @@ async function route(path, query = {}, baseUrl = "", requestInfo = {}) {
 
 module.exports = {
   injectCompanionUrl,
+  createVidRiftExternalStream,
   toStremioStream,
   MANIFEST,
   CORS_HEADERS,
