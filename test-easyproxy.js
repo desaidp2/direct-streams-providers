@@ -2,12 +2,26 @@
 
 const assert = require("assert");
 const {
+  getExtractorHost,
   isAllowedSource,
   normalizeResult,
   resolveWithEasyProxy,
 } = require("./src/shared/easyproxy-extractor");
 
 async function main() {
+  const extractorCases = [
+    ["https://vidfast.vc/movie/123", "vidfast"],
+    ["https://vidlink.pro/movie/123", "vidlink"],
+    ["https://vidmoly.to/embed-abc.html", "vidmoly"],
+    ["https://vidoza.net/embed-abc.html", "vidoza"],
+    ["https://vidsonic.net/e/abc", "vidsonic"],
+    ["https://v.vidxgo.co/123", "vidxgo"],
+  ];
+  for (const [url, expected] of extractorCases) {
+    assert.strictEqual(getExtractorHost(url), expected, url);
+  }
+  assert.strictEqual(getExtractorHost("https://unrelated.example/video"), "");
+
   assert.strictEqual(
     isAllowedSource("https://media.example.com/embed/1", ["media.example.com"]),
     true
@@ -46,7 +60,7 @@ async function main() {
   };
   try {
     process.env.EASYPROXY_BASE_URL = "https://proxy.example.com";
-    process.env.EASYPROXY_ALLOWED_HOSTS = "media.example.com";
+    process.env.EASYPROXY_ALLOWED_HOSTS = "media.example.com,vidfast.vc";
     process.env.EASYPROXY_API_PASSWORD = "test-secret";
     let requested;
     global.fetch = async (url, options) => {
@@ -59,12 +73,13 @@ async function main() {
         }),
       };
     };
-    const result = await resolveWithEasyProxy("https://media.example.com/embed/123");
+    const result = await resolveWithEasyProxy("https://vidfast.vc/movie/123");
     assert.strictEqual(result.url, "https://cdn.example.com/video.mp4");
     assert.strictEqual(result.headers["User-Agent"], "TestPlayer");
     const parsed = new URL(requested.url);
     assert.strictEqual(parsed.pathname, "/extractor/video");
-    assert.strictEqual(parsed.searchParams.get("d"), "https://media.example.com/embed/123");
+    assert.strictEqual(parsed.searchParams.get("d"), "https://vidfast.vc/movie/123");
+    assert.strictEqual(parsed.searchParams.get("host"), "vidfast");
     assert.strictEqual(parsed.searchParams.get("redirect_stream"), "false");
     assert.strictEqual(parsed.searchParams.get("api_password"), "test-secret");
 
