@@ -23,6 +23,7 @@ const { CORS_HEADERS } = require("./http-constants");
 const { handleSubtitleProxy } = require("./subtitle-proxy");
 const { companionAllowed } = require("./client-address-private-network-check");
 const { VARIANT_PATH, resolveVariantUrl, renderVariantPlaylist } = require("../shared/hls-variant-playlist");
+const { resolveWithEasyProxy } = require("../shared/easyproxy-extractor");
 
 // Companion responses carry live session cookies: no CORS headers (Nuvio's native fetch does not
 // need them, and `Access-Control-Allow-Origin: *` would let any web page a LAN browser opens read
@@ -269,7 +270,33 @@ async function resolveStreams(type, rawId, baseUrl) {
     for (let i = 0; i < PROVIDERS.length; i++) {
       const list = results[i];
       if (!Array.isArray(list)) continue;
-      for (const s of list) {
+      const resolvedList = await Promise.all(list.map(async (original) => {
+        let s = original;
+        // Providers opt in explicitly with extractorUrl. Existing direct media URLs
+        // are left untouched; EasyProxy only sees source-page hosts on its allowlist.
+        if (s && s.extractorUrl) {
+          try {
+            const extracted = await resolveWithEasyProxy(s.extractorUrl);
+            if (extracted && extracted.url) {
+              const headers = Object.assign({}, s.headers || {}, extracted.headers || {});
+              s = Object.assign({}, s, {
+                url: extracted.url,
+                headers,
+                extractorUrl: undefined,
+                behaviorHints: {
+                  ...(s.behaviorHints || {}),
+                  notWebReady: true,
+                  proxyHeaders: { request: headers },
+                },
+              });
+            }
+          } catch (error) {
+            console.warn("[EasyProxy] Optional extraction failed:", error && error.message ? error.message : error);
+          }
+        }
+        return s;
+      }));
+      for (const s of resolvedList) {
         streams.push(toStremioStream(s, PROVIDERS[i].tag, baseUrl, subMemo));
       }
     }
