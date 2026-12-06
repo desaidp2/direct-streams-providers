@@ -48,7 +48,7 @@ const { route, handleStreams } = require("./src/stremio/router");
 async function run() {
   console.log("\n🧪 Offline router tests\n");
 
-  // 1. A hanging provider is cut at the deadline; the others still answer
+  // 1. Only Cinejoy and Vidy are queried by the Stremio stream router
   let t0 = Date.now();
   let r = await handleStreams("movie", "tmdb:1", "http://h");
   const took = Date.now() - t0;
