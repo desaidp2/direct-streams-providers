@@ -16,6 +16,7 @@ const { resolveTmdbId } = require("./id-resolver");
 const { toIso6392 } = require("./languages");
 const { fetchSubtitles: fetchMovySubtitles } = require("../movy/index");
 const { getStreams: getCinejoyStreams } = require("../cinejoy/index");
+const { getStreams: getVidyStreams } = require("../vidy/index");
 const { getStreams: getFlyStreamStreams } = require("../flystream/index");
 const { CORS_HEADERS } = require("./http-constants");
 const { handleSubtitleProxy } = require("./subtitle-proxy");
@@ -81,9 +82,9 @@ function injectCompanionUrl(code, url) {
 
 const MANIFEST = {
   id: "community.directstreamsproviders",
-  version: "1.0.15",
-  name: "Cinejoy Direct Streams",
-  description: "Cinejoy only: direct HLS streams from all available Cinejoy servers, including 4K when available",
+  version: "1.0.16",
+  name: "Cinejoy + Vidy Direct Streams",
+  description: "Direct streams from Cinejoy and Vidy with multilingual subtitles",
   resources: ["stream", "subtitles"],
   types: ["movie", "series"],
   idPrefixes: ["tt", "tmdb:"],
@@ -94,9 +95,10 @@ const MANIFEST = {
   },
 };
 
-// Cinejoy is the only active Stremio stream provider. Its resolver returns one stream per server that resolves successfully.
+// Cinejoy and Vidy are the active Stremio stream providers.
 const PROVIDERS = [
   { tag: "Cinejoy", getStreams: getCinejoyStreams },
+  { tag: "Vidy", getStreams: (id, type, s, e) => getVidyStreams(id, type, s, e) },
 ];
 
 // Each provider gets this long; a late provider is dropped from the response instead of
