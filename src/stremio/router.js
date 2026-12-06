@@ -14,10 +14,8 @@ const fs = require("fs");
 const pathModule = require("path");
 const { resolveTmdbId } = require("./id-resolver");
 const { toIso6392 } = require("./languages");
-const { getStreams: get7MoviesStreams } = require("../7movies/index");
-const { getStreams: getMovyStreams, fetchSubtitles: fetchMovySubtitles } = require("../movy/index");
 const { getStreams: getCinejoyStreams } = require("../cinejoy/index");
-const { getStreams: getFlyStreamStreams } = require("../flystream/index");
+const { getStreams: getVidyStreams } = require("../vidy/index");
 const { CORS_HEADERS } = require("./http-constants");
 const { handleSubtitleProxy } = require("./subtitle-proxy");
 const { companionAllowed } = require("./client-address-private-network-check");
@@ -83,7 +81,7 @@ const MANIFEST = {
   id: "community.directstreamsproviders",
   version: "1.0.15",
   name: "Direct Streams Providers",
-  description: "Fast direct streams from Cinejoy, 7Movies, Movy & FlyStream with multilingual subtitles (No Debrid Needed)",
+  description: "Fast direct streams from Cinejoy and Vidy with multilingual subtitles (No Debrid Needed)",
   resources: ["stream", "subtitles"],
   types: ["movie", "series"],
   idPrefixes: ["tt", "tmdb:"],
@@ -94,13 +92,10 @@ const MANIFEST = {
   },
 };
 
-// Output order: Movy first (often up to 4K), then 7Movies MP4s, then FlyStream.
+// Only the providers enabled in the companion manifest are queried by Stremio.
 const PROVIDERS = [
-  { tag: "Movy", getStreams: getMovyStreams },
   { tag: "Cinejoy", getStreams: getCinejoyStreams },
-  { tag: "7Movies", getStreams: get7MoviesStreams },
-  // splitVariants: one row per HLS quality + Auto (variant URLs resolved against baseUrl below)
-  { tag: "FlyStream", getStreams: (id, type, s, e) => getFlyStreamStreams(id, type, s, e, { splitVariants: true }) },
+  { tag: "Vidy", getStreams: getVidyStreams },
 ];
 
 // Each provider gets this long; a late provider is dropped from the response instead of
@@ -268,7 +263,7 @@ async function handleSubtitles(type, rawId, baseUrl) {
 
     let rawSubs = [];
     try {
-      rawSubs = await fetchMovySubtitles(tmdbId, normType, season, episode);
+      rawSubs = [];
     } catch (e) {
       rawSubs = [];
     }
