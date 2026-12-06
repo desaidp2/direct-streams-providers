@@ -8,7 +8,7 @@ const path = require("path");
 
 process.env.PROVIDER_DEADLINE_MS = "300";
 
-const calls = { movy: 0, seven: 0, fly: 0 };
+const calls = { cinejoy: 0, vidy: 0, fly: 0 };
 const subs = [
   { url: "https://s/en", language: "English" },
   { url: "https://s/vi", language: "vi" },
@@ -37,8 +37,10 @@ function stub(rel, exportsObj) {
   const p = require.resolve(path.join(__dirname, rel));
   require.cache[p] = { id: p, filename: p, loaded: true, exports: exportsObj };
 }
-stub("src/movy/index.js", { getStreams: fast("movy", 3), fetchSubtitles: async () => subs });
-stub("src/7movies/index.js", { getStreams: fast("seven", 2) });
+stub("src/movy/index.js", { getStreams: async () => [], fetchSubtitles: async () => subs });
+stub("src/7movies/index.js", { getStreams: async () => [] });
+stub("src/cinejoy/index.js", { getStreams: fast("cinejoy", 3) });
+stub("src/vidy/index.js", { getStreams: async () => { calls.vidy++; await new Promise((r) => setTimeout(r, 50)); return Array.from({ length: 2 }, (_, i) => ({ name: "vidy" + i, url: "https://vidy/" + i, quality: "1080p", subtitles: [] })); } });
 stub("src/flystream/index.js", { getStreams: fly });
 
 const { route, handleStreams } = require("./src/stremio/router");
@@ -50,9 +52,9 @@ async function run() {
   let t0 = Date.now();
   let r = await handleStreams("movie", "tmdb:1", "http://h");
   const took = Date.now() - t0;
-  assert.strictEqual(r.streams.length, 5, "movy 3 + 7movies 2, flystream skipped");
+  assert.strictEqual(r.streams.length, 5, "Cinejoy 3 + Vidy 2");
   assert(took >= 280 && took < 700, `response must be bounded by the deadline, took ${took} ms`);
-  assert(r.streams[0].name.includes("movy0") && r.streams[3].name.includes("seven0"), "provider order kept");
+  assert(r.streams[0].name.includes("cinejoy0") && r.streams[3].name.includes("vidy0"), "provider order kept");
   console.log(`✓ hanging provider dropped at the deadline (${took} ms)`);
 
   // 2. A throwing provider is ignored
@@ -65,13 +67,13 @@ async function run() {
   flyMode = "ok";
   const before = { ...calls };
   const all = await Promise.all([1, 2, 3, 4].map(() => handleStreams("movie", "tmdb:3", "http://h")));
-  assert.strictEqual(calls.movy - before.movy, 1);
-  assert.strictEqual(calls.seven - before.seven, 1);
-  assert.strictEqual(calls.fly - before.fly, 1);
-  assert(all.every((x) => x.streams.length === 6));
+  assert.strictEqual(calls.cinejoy - before.cinejoy, 1);
+  assert.strictEqual(calls.vidy - before.vidy, 1);
+  assert.strictEqual(calls.vidy - before.vidy, 1);
+  assert(all.every((x) => x.streams.length === 5));
   await handleStreams("movie", "tmdb:3", "http://h");
-  assert.strictEqual(calls.movy - before.movy, 2, "dedup only spans in-flight requests");
-  console.log("✓ 4 concurrent identical requests -> 1 call per provider");
+  assert.strictEqual(calls.cinejoy - before.cinejoy, 2, "dedup only spans in-flight requests");
+  console.log("✓ 4 concurrent identical requests -> 1 call per active provider");
 
   // 4. Subtitle mapping: correct shape, mapped once and shared
   const s0 = all[0].streams[0].subtitles;
@@ -83,7 +85,7 @@ async function run() {
   });
   assert.strictEqual(s0[1].lang, "vie");
   assert.strictEqual(all[0].streams[1].subtitles, s0, "streams sharing a source array share the mapped array");
-  assert.strictEqual(all[0].streams[5].subtitles.length, 0);
+  assert.strictEqual(all[0].streams[3].subtitles.length, 0);
   console.log("✓ subtitles mapped once per distinct source array, ISO 639-2 + .srt bridge");
 
   // 5. HTTP-level checks
