@@ -17,6 +17,7 @@ const { toIso6392 } = require("./languages");
 const { getStreams: get7MoviesStreams } = require("../7movies/index");
 const { getStreams: getMovyStreams, fetchSubtitles: fetchMovySubtitles } = require("../movy/index");
 const { getStreams: getCinejoyStreams } = require("../cinejoy/index");
+const { getStreams: getVidyStreams } = require("../vidy/index");
 const { getStreams: getFlyStreamStreams } = require("../flystream/index");
 const { CORS_HEADERS } = require("./http-constants");
 const { handleSubtitleProxy } = require("./subtitle-proxy");
@@ -81,9 +82,9 @@ function injectCompanionUrl(code, url) {
 
 const MANIFEST = {
   id: "community.directstreamsproviders",
-  version: "1.0.15",
+  version: "1.0.16",
   name: "Direct Streams Providers",
-  description: "Fast direct streams from Cinejoy, 7Movies, Movy & FlyStream with multilingual subtitles (No Debrid Needed)",
+  description: "Direct streams from Cinejoy and Vidy with multilingual subtitles (No Debrid Needed)",
   resources: ["stream", "subtitles"],
   types: ["movie", "series"],
   idPrefixes: ["tt", "tmdb:"],
@@ -94,13 +95,10 @@ const MANIFEST = {
   },
 };
 
-// Output order: Movy first (often up to 4K), then 7Movies MP4s, then FlyStream.
+// Only Cinejoy and Vidy are active in this Stremio add-on configuration.
 const PROVIDERS = [
-  { tag: "Movy", getStreams: getMovyStreams },
   { tag: "Cinejoy", getStreams: getCinejoyStreams },
-  { tag: "7Movies", getStreams: get7MoviesStreams },
-  // splitVariants: one row per HLS quality + Auto (variant URLs resolved against baseUrl below)
-  { tag: "FlyStream", getStreams: (id, type, s, e) => getFlyStreamStreams(id, type, s, e, { splitVariants: true }) },
+  { tag: "Vidy", getStreams: (id, type, s, e) => getVidyStreams(id, type, s, e) },
 ];
 
 // Each provider gets this long; a late provider is dropped from the response instead of
