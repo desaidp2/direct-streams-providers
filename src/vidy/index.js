@@ -5,6 +5,7 @@
  * shared with Movy because both services use the same encrypted payload format.
  */
 const { decryptSources } = require("../movy/mvm1-byte-codecs");
+const { fetchTitleMetadata } = require("../flystream/tmdb-title-metadata");
 
 const SITE = "https://vidy.st";
 const API = "https://api.wecollege.net";
@@ -22,8 +23,8 @@ const SERVERS = [
   "portland", "austin", "dallas", "tampa", "orlando", "munich",
   "berlin", "paris", "delhi", "cancun",
 ];
-const SERVER_CONCURRENCY = 4;
-const REQUEST_TIMEOUT_MS = 5000;
+const SERVER_CONCURRENCY = 8;
+const REQUEST_TIMEOUT_MS = 3500;
 const MAX_SUBTITLES = 40;
 
 function timeoutSignal(ms) {
@@ -155,7 +156,7 @@ async function getStreams(tmdbId, mediaType = "movie", season = 1, episode = 1, 
     // The Stremio router normally supplies only a TMDB id. Vidy requires title/year/IMDb
     // fields too, so obtain them from the public TMDB page when no caller metadata is provided.
     let details = { title, imdbId, year };
-    if (!details.title) details = await fetchTitleDetails(id, type);
+    if (!details.title) details = await fetchTitleMetadata(id, type);
     if (!details.title) return [];
 
     const target = {
@@ -199,29 +200,5 @@ async function getStreams(tmdbId, mediaType = "movie", season = 1, episode = 1, 
   }
 }
 
-async function fetchTitleDetails(tmdbId, mediaType) {
-  // The add-on resolves IMDb IDs to TMDB IDs. Vidy's API still expects title/year/IMDb;
-  // fetch the public TMDB title page and parse its embedded JSON metadata.
-  try {
-    const url = "https://www.themoviedb.org/" + (mediaType === "tv" ? "tv/" : "movie/") + encodeURIComponent(tmdbId);
-    const response = await fetch(url, {
-      headers: { "User-Agent": USER_AGENT },
-      signal: timeoutSignal(4000),
-    });
-    if (!response.ok) return {};
-    const html = await response.text();
-    const ogTitle = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)/i);
-    const title = ogTitle ? ogTitle[1].replace(/\s*\(\d{4}\)\s*$/, "").trim() : "";
-    const yearMatch = html.match(/\b(19|20)\d{2}\b/);
-    const imdbMatch = html.match(/\btt\d{7,10}\b/);
-    return {
-      title,
-      year: yearMatch ? Number(yearMatch[0]) : "",
-      imdbId: imdbMatch ? imdbMatch[0] : "",
-    };
-  } catch (_) {
-    return {};
-  }
-}
 
 module.exports = { getStreams };
