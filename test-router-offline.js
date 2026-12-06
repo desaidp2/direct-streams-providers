@@ -69,7 +69,6 @@ async function run() {
   const all = await Promise.all([1, 2, 3, 4].map(() => handleStreams("movie", "tmdb:3", "http://h")));
   assert.strictEqual(calls.cinejoy - before.cinejoy, 1);
   assert.strictEqual(calls.vidy - before.vidy, 1);
-  assert.strictEqual(calls.vidy - before.vidy, 1);
   assert(all.every((x) => x.streams.length === 5));
   await handleStreams("movie", "tmdb:3", "http://h");
   assert.strictEqual(calls.cinejoy - before.cinejoy, 2, "dedup only spans in-flight requests");
