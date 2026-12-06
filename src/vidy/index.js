@@ -145,6 +145,15 @@ async function resolveServer(server, target, seed) {
   }
 }
 
+function browserFallback(target, reason) {
+  console.warn("[Vidy] Direct API unavailable (" + reason + "); returning browser fallback");
+  return [{
+    name: "Vidy (browser fallback)",
+    title: "Open Vidy website — search for " + target.title + " (" + (target.year || "year unknown") + ")",
+    externalUrl: SITE,
+  }];
+}
+
 async function getStreams(tmdbId, mediaType = "movie", season = 1, episode = 1, meta) {
   try {
     const id = String(tmdbId == null ? "" : tmdbId).trim();
@@ -168,7 +177,7 @@ async function getStreams(tmdbId, mediaType = "movie", season = 1, episode = 1, 
       season: Math.max(1, parseInt(season, 10) || 1),
       episode: Math.max(1, parseInt(episode, 10) || 1),
     };
-    const seed = await getSeed(id);
+    let seed;\n    try {\n      seed = await getSeed(id);\n    } catch (error) {\n      return browserFallback(target, error && error.message ? error.message : error);\n    }
     const allStreams = [];
     const allSubs = [];
     // Bounded fan-out avoids overwhelming the API while still checking all 16 backends.
