@@ -22,12 +22,12 @@ const API_HEADERS = {
 };
 const STREAM_HEADERS = API_HEADERS;
 const { decryptSources } = require("../movy/mvm1-byte-codecs");
-const { withTimeout } = require("../shared/provider-utils");
+const { withTimeout, TtlCache } = require("../shared/provider-utils");
 
 const REQUEST_TIMEOUT_MS = 5000;
 const DETAIL_CACHE_MS = 5 * 60 * 1000;
-const detailCache = new Map();
-const seedCache = new Map();
+const detailCache = new TtlCache(100, DETAIL_CACHE_MS);
+const seedCache = new TtlCache(100, 30000);
 
 function timed(promise, label) {
   return withTimeout(promise, REQUEST_TIMEOUT_MS, "Vidy " + label + " timeout");
@@ -43,7 +43,7 @@ function buildQuery(params) {
 async function fetchDetails(tmdbId, mediaType) {
   const key = mediaType + ":" + tmdbId;
   const cached = detailCache.get(key);
-  if (cached && cached.expires > Date.now()) return cached.value;
+  if (cached) return cached;
   try {
     const res = await timed(fetch(SITE + "/" + mediaType + "/" + tmdbId, {
       headers: { "User-Agent": BROWSER_UA },
@@ -59,7 +59,7 @@ async function fetchDetails(tmdbId, mediaType) {
       year: details.year || "",
       imdbId: details.imdbId || "",
     };
-    detailCache.set(key, { value, expires: Date.now() + DETAIL_CACHE_MS });
+    detailCache.set(key, value, DETAIL_CACHE_MS);
     return value;
   } catch (_) {
     return {};
@@ -68,17 +68,14 @@ async function fetchDetails(tmdbId, mediaType) {
 
 async function fetchSeed(tmdbId) {
   const cached = seedCache.get(String(tmdbId));
-  if (cached && cached.expires > Date.now()) return cached.seed;
+  if (cached) return cached;
   const res = await timed(fetch(API + "/seed?mediaId=" + encodeURIComponent(tmdbId), {
     headers: API_HEADERS,
   }), "seed");
   if (!res.ok) throw new Error("seed HTTP " + res.status);
   const data = await res.json();
   if (!data || !data.seed) throw new Error("Vidy returned no seed");
-  seedCache.set(String(tmdbId), {
-    seed: data.seed,
-    expires: Date.now() + Math.max(1000, (Number(data.ttlMs) || 30000) - 5000),
-  });
+  seedCache.set(String(tmdbId), data.seed, Math.max(1000, (Number(data.ttlMs) || 30000) - 5000));
   return data.seed;
 }
 
