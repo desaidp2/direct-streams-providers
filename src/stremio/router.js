@@ -105,7 +105,8 @@ const envDeadline =
   typeof process !== "undefined" && process.env ? parseInt(process.env.PROVIDER_DEADLINE_MS || "", 10) : NaN;
 // Keep the normal provider budget, but give Cinejoy time to check all active servers.
 const PROVIDER_DEADLINE_MS = envDeadline > 0 ? envDeadline : 22000;
-const CINEJOY_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, 70000);
+const envCinejoyDeadline = typeof process !== "undefined" && process.env ? parseInt(process.env.CINEJOY_PROVIDER_DEADLINE_MS || "", 10) : NaN;
+const CINEJOY_PROVIDER_DEADLINE_MS = envCinejoyDeadline > 0 ? envCinejoyDeadline : Math.max(PROVIDER_DEADLINE_MS, 70000);
 
 // Identical concurrent stream requests (players often fire the same one 2-3 times while the
 // sheet opens) share one resolution: k duplicates cost 1 x P provider calls, not k x P.
