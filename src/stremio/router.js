@@ -85,7 +85,7 @@ const MANIFEST = {
   id: "community.directstreamsproviders",
   version: "1.0.15",
   name: "Direct Streams Providers",
-  description: "Fast direct streams from Cinejoy, 7Movies, Movy & FlyStream with multilingual subtitles (No Debrid Needed)",
+  description: "Fast direct streams from Cinejoy, Vidy, 7Movies, Movy & FlyStream with multilingual subtitles (No Debrid Needed)",
   resources: ["stream", "subtitles"],
   types: ["movie", "series"],
   idPrefixes: ["tt", "tmdb:"],
@@ -96,9 +96,10 @@ const MANIFEST = {
   },
 };
 
-// Test configuration: only Cinejoy and 7Movies are enabled for stream resolution.
+// Active Stremio stream providers. Each provider resolves independently; a miss in one does not block the others.
 const PROVIDERS = [
   { tag: "Cinejoy", getStreams: getCinejoyStreams },
+  { tag: "Vidy", getStreams: getVidyStreams },
   { tag: "7Movies", getStreams: get7MoviesStreams },
 ];
 
