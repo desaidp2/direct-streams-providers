@@ -1,139 +1,204 @@
 /**
- * Vidy.st direct-stream provider.
- * Uses Vidy's seed + encrypted sources API, sharing the mvm1 decoder with Movy.
- * Kept isolated from the existing Cinejoy and Movy providers.
+ * Vidy provider for Stremio / Nuvio.
+ *
+ * Uses Vidy's wecollege API and its mvm1 seed-based payload codec. The codec is
+ * shared with Movy because both services use the same encrypted payload format.
  */
-"use strict";
-
 const { decryptSources } = require("../movy/mvm1-byte-codecs");
+const { fetchTitleMetadata } = require("../flystream/tmdb-title-metadata");
 
+const SITE = "https://vidy.st";
 const API = "https://api.wecollege.net";
-const SITE = "https://www.vidy.st";
-const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36";
-// Known Vidy regional lanes plus additional community-documented candidates.
-// Unavailable lanes are safely skipped at request time.
-const SERVERS = [
-  "miami", "boise", "vegas", "reno", "oakland", "seattle", "phoenix",
-  "atlanta", "portland", "austin", "dallas", "tampa", "orlando",
-  "denver", "munich", "berlin", "paris", "delhi", "cancun",
-];
-const TIMEOUT_MS = Number(process.env.VIDY_TIMEOUT_MS || 7000);
-const HEADERS = {
-  "User-Agent": UA,
-  "Accept": "*/*",
-  "Origin": SITE,
-  "Referer": SITE + "/",
+const USER_AGENT =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
+const API_HEADERS = {
+  Accept: "*/*",
+  "User-Agent": USER_AGENT,
+  Origin: SITE,
+  Referer: SITE + "/",
 };
+const STREAM_HEADERS = API_HEADERS;
+const SERVERS = [
+  "vegas", "reno", "oakland", "seattle", "phoenix", "atlanta",
+  "portland", "austin", "dallas", "tampa", "orlando", "munich",
+  "berlin", "paris", "delhi", "cancun",
+];
+const SERVER_CONCURRENCY = 8;
+const REQUEST_TIMEOUT_MS = 3500;
+const MAX_SUBTITLES = 40;
 
-function validUrl(value) {
-  const url = String(value || "").trim();
-  return /^https?:\/\//i.test(url) ? url : "";
+function timeoutSignal(ms) {
+  return typeof AbortSignal !== "undefined" && AbortSignal.timeout
+    ? AbortSignal.timeout(ms)
+    : undefined;
 }
 
-function cleanSubtitles(value) {
+async function fetchText(url, timeoutMs = REQUEST_TIMEOUT_MS) {
+  const options = { headers: API_HEADERS };
+  const signal = timeoutSignal(timeoutMs);
+  if (signal) options.signal = signal;
+  const response = await fetch(url, options);
+  if (!response.ok) throw new Error("HTTP " + response.status);
+  return response.text();
+}
+
+// Match the site's two-stage form encoding: quote the title, then encode it as a query value.
+function formEncode(value) {
+  return encodeURIComponent(String(value == null ? "" : value))
+    .replace(/[!'()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase())
+    .replace(/%20/g, "+");
+}
+
+function subtitleRows(value) {
   if (!Array.isArray(value)) return [];
   const seen = new Set();
-  return value.flatMap((sub) => {
-    if (!sub || typeof sub !== "object") return [];
-    const url = validUrl(sub.url);
-    if (!url || seen.has(url)) return [];
+  const out = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const url = String(item.url || item.file || "").trim();
+    if (!/^https?:\/\//i.test(url) || seen.has(url)) continue;
     seen.add(url);
-    const language = String(sub.language || sub.lang || "und").slice(0, 16);
-    return [{ url, language, name: String(sub.name || sub.display || language).slice(0, 80), headers: HEADERS }];
-  }).slice(0, 80);
+    out.push({
+      url,
+      language: String(item.language || item.lang || "und").slice(0, 24),
+      name: String(item.display || item.label || item.language || item.lang || "Subtitle").slice(0, 80),
+      headers: STREAM_HEADERS,
+    });
+    if (out.length >= MAX_SUBTITLES) break;
+  }
+  return out;
 }
 
-async function fetchJson(url) {
-  return fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(TIMEOUT_MS) });
+function isDrm(item) {
+  return item.drm === true ||
+    /drm/i.test(String(item.type || "")) ||
+    Object.prototype.hasOwnProperty.call(item, "keySystem");
 }
 
-async function getStreams(tmdbId, mediaType, season, episode) {
-  const id = String(tmdbId || "").trim();
-  if (!/^\d+$/.test(id)) return [];
-  const type = mediaType === "tv" || mediaType === "series" ? "tv" : "movie";
-  const s = Math.max(1, parseInt(season, 10) || 1);
-  const ep = Math.max(1, parseInt(episode, 10) || 1);
+function qualityLabel(value) {
+  const raw = String(value || "").trim();
+  return /^(2160|1080|720|480|360)p$/.test(raw) ? raw : "Auto";
+}
 
+function streamType(url) {
+  if (/\.m3u8(?:$|[?#])/i.test(url)) return "m3u8";
+  if (/\.(?:mp4|mkv)(?:$|[?#])/i.test(url)) return "video";
+  return "unknown";
+}
+
+async function getSeed(tmdbId) {
+  const text = await fetchText(API + "/seed?mediaId=" + encodeURIComponent(tmdbId));
+  const data = JSON.parse(text);
+  if (!data || typeof data.seed !== "string" || !data.seed) {
+    throw new Error("Vidy seed response did not contain a seed");
+  }
+  return data.seed;
+}
+
+function buildSourcesUrl(server, target, seed) {
+  const params = [
+    "title=" + formEncode(encodeURIComponent(target.title)),
+    "mediaType=" + target.mediaType,
+    "year=" + (target.year == null ? "" : encodeURIComponent(String(target.year))),
+    "tmdbId=" + encodeURIComponent(target.tmdbId),
+    "imdbId=" + formEncode(target.imdbId || ""),
+  ];
+  if (target.mediaType === "tv") {
+    params.push("seasonId=" + target.season);
+    params.push("episodeId=" + target.episode);
+  }
+  params.push("enc=2", "seed=" + formEncode(seed));
+  if (server === "munich") params.push("language=german");
+  return API + "/" + server + "/sources?" + params.join("&");
+}
+
+async function resolveServer(server, target, seed) {
   try {
-    const seedResponse = await fetchJson(API + "/seed?mediaId=" + encodeURIComponent(id));
-    if (!seedResponse.ok) throw new Error("Vidy seed HTTP " + seedResponse.status);
-    const seedData = await seedResponse.json();
-    const seed = String(seedData && seedData.seed || "");
-    if (!seed) throw new Error("Vidy seed missing");
+    const payload = await fetchText(buildSourcesUrl(server, target, seed));
+    const decoded = JSON.parse(decryptSources(payload, seed, target.tmdbId));
+    const sources = Array.isArray(decoded.sources) ? decoded.sources : [];
+    const streams = [];
+    for (const item of sources) {
+      if (!item || typeof item !== "object" || isDrm(item)) continue;
+      const url = String(item.url || "").trim();
+      if (!/^https?:\/\//i.test(url)) continue;
+      const claim = String(item.quality || "");
+      if (server === "austin" && claim !== "English") continue;
+      if (server === "delhi" && claim !== "Hindi") continue;
+      const quality = qualityLabel(claim);
+      streams.push({
+        name: "Vidy[" + server[0].toUpperCase() + server.slice(1) + "]",
+        title: (target.mediaType === "tv"
+          ? "S" + String(target.season).padStart(2, "0") + "E" + String(target.episode).padStart(2, "0")
+          : "Movie") + " - " + quality,
+        url,
+        quality,
+        headers: STREAM_HEADERS,
+        behaviorHints: { notWebReady: true, proxyHeaders: { request: STREAM_HEADERS } },
+        _type: streamType(url),
+      });
+    }
+    return { streams, subtitles: subtitleRows(decoded.subtitles) };
+  } catch (error) {
+    console.warn("[Vidy] " + server + " backend failed: " + (error.message || error));
+    return { streams: [], subtitles: [] };
+  }
+}
 
-    // Query every candidate Vidy region concurrently; one healthy region must not hide others.
-    const regionalResults = await Promise.all(SERVERS.map(async (server) => {
-      try {
-        const url = new URL(API + "/" + server + "/sources");
-        url.searchParams.set("mediaType", type);
-        url.searchParams.set("tmdbId", id);
-        url.searchParams.set("enc", "2");
-        url.searchParams.set("seed", seed);
-        if (type === "tv") {
-          url.searchParams.set("seasonId", String(s));
-          url.searchParams.set("episodeId", String(ep));
-        }
+async function getStreams(tmdbId, mediaType = "movie", season = 1, episode = 1, meta) {
+  try {
+    const id = String(tmdbId == null ? "" : tmdbId).trim();
+    if (!/^\d+$/.test(id)) return [];
+    const type = mediaType === "tv" || mediaType === "series" ? "tv" : "movie";
+    const title = meta && typeof meta.title === "string" ? meta.title.trim() : "";
+    const imdbId = meta && typeof meta.imdbId === "string" ? meta.imdbId : "";
+    const year = meta && meta.year != null ? Number(meta.year) : "";
+    // The Stremio router normally supplies only a TMDB id. Vidy requires title/year/IMDb
+    // fields too, so obtain them from the public TMDB page when no caller metadata is provided.
+    let details = { title, imdbId, year };
+    if (!details.title) details = await fetchTitleMetadata(id, type);
+    if (!details.title) return [];
 
-        const response = await fetchJson(url.toString());
-        if (!response.ok) {
-          console.warn("[Vidy] " + server + " sources HTTP " + response.status);
-          return [];
-        }
-
-        let data;
-        try {
-          data = JSON.parse(decryptSources(await response.text(), seed, Number(id)));
-        } catch (err) {
-          console.warn("[Vidy] " + server + " response could not be decrypted: " + (err.message || err));
-          return [];
-        }
-
-        const subtitles = cleanSubtitles(data && data.subtitles);
-        const candidates = [];
-        const seen = new Set();
-        const add = (candidate, fallbackQuality) => {
-          const streamUrl = validUrl(candidate && candidate.url);
-          if (!streamUrl || seen.has(streamUrl)) return;
-          seen.add(streamUrl);
-          const quality = String(candidate.quality || fallbackQuality || "Auto");
-          candidates.push({
-            name: "Vidy - " + server.charAt(0).toUpperCase() + server.slice(1),
-            title: (type === "tv" ? "S" + String(s).padStart(2, "0") + "E" + String(ep).padStart(2, "0") : "Movie") + " - " + quality,
-            quality,
-            url: streamUrl,
-            headers: HEADERS,
-            behaviorHints: { notWebReady: true, proxyHeaders: { request: HEADERS } },
-            subtitles,
-          });
-        };
-
-        if (data && data.playlist) add({ url: data.playlist, quality: "Auto" }, "Auto");
-        if (data && Array.isArray(data.sources)) {
-          const ordered = data.sources.slice().sort((a, b) => {
-            const rank = (x) => parseInt(String(x && x.quality || "").match(/\d+/)?.[0] || "0", 10);
-            return rank(b) - rank(a);
-          });
-          for (const source of ordered) add(source, "Auto");
-        }
-
-        if (candidates.length) {
-          console.info("[Vidy] Resolved " + type + ":" + id + " from " + server + " (" + candidates.length + " stream(s))");
-        }
-        return candidates;
-      } catch (err) {
-        console.warn("[Vidy] " + server + " lookup failed: " + (err && err.message ? err.message : err));
-        return [];
+    const target = {
+      tmdbId: id,
+      mediaType: type,
+      title: details.title,
+      imdbId: details.imdbId || "",
+      year: details.year || "",
+      season: Math.max(1, parseInt(season, 10) || 1),
+      episode: Math.max(1, parseInt(episode, 10) || 1),
+    };
+    const seed = await getSeed(id);
+    const allStreams = [];
+    const allSubs = [];
+    // Bounded fan-out avoids overwhelming the API while still checking all 16 backends.
+    for (let i = 0; i < SERVERS.length; i += SERVER_CONCURRENCY) {
+      const batch = await Promise.all(
+        SERVERS.slice(i, i + SERVER_CONCURRENCY).map((server) => resolveServer(server, target, seed))
+      );
+      for (const result of batch) {
+        allStreams.push(...result.streams);
+        allSubs.push(...result.subtitles);
       }
-    }));
-
-    const streams = regionalResults.flat();
-    if (streams.length) return streams;
-    console.warn("[Vidy] No playable sources for " + type + ":" + id);
-    return [];
-  } catch (err) {
-    console.warn("[Vidy] No stream for " + type + ":" + id + ": " + (err && err.message ? err.message : err));
+    }
+    const subtitles = [];
+    const seenSubs = new Set();
+    for (const sub of allSubs) {
+      if (seenSubs.has(sub.url)) continue;
+      seenSubs.add(sub.url);
+      subtitles.push(sub);
+      if (subtitles.length >= MAX_SUBTITLES) break;
+    }
+    return allStreams.map((stream) => {
+      delete stream._type;
+      stream.subtitles = subtitles;
+      return stream;
+    });
+  } catch (error) {
+    console.error("[Vidy] " + (error && error.message ? error.message : error));
     return [];
   }
 }
+
 
 module.exports = { getStreams };
