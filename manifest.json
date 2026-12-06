@@ -13,7 +13,7 @@
         "tv"
       ],
       "filename": "providers/7movies.js",
-      "enabled": true,
+      "enabled": false,
       "formats": [
         "mp4",
         "m3u8"
@@ -34,7 +34,7 @@
         "tv"
       ],
       "filename": "providers/movy.js",
-      "enabled": true,
+      "enabled": false,
       "formats": [
         "m3u8"
       ],
@@ -54,7 +54,7 @@
         "tv"
       ],
       "filename": "providers/flystream.js",
-      "enabled": true,
+      "enabled": false,
       "formats": [
         "m3u8",
         "mp4"
