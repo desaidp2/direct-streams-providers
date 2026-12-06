@@ -40,6 +40,7 @@ function stub(rel, exportsObj) {
   require.cache[p] = { id: p, filename: p, loaded: true, exports: exportsObj };
 }
 stub("src/movy/index.js", { fetchSubtitles: async () => subs });
+stub("src/vidy/index.js", { getStreams: async () => [] });
 stub("src/cinejoy/index.js", { getStreams: async () => {
   calls.cinejoy++;
   if (cinejoyMode === "hang") return new Promise(() => {});
