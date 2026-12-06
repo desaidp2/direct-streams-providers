@@ -14,8 +14,10 @@ const fs = require("fs");
 const pathModule = require("path");
 const { resolveTmdbId } = require("./id-resolver");
 const { toIso6392 } = require("./languages");
+const { getStreams: getMovyStreams, fetchSubtitles: fetchMovySubtitles } = require("../movy/index");
 const { getStreams: getCinejoyStreams } = require("../cinejoy/index");
 const { getStreams: getVidyStreams } = require("../vidy/index");
+const { getStreams: getFlyStreamStreams } = require("../flystream/index");
 const { CORS_HEADERS } = require("./http-constants");
 const { handleSubtitleProxy } = require("./subtitle-proxy");
 const { companionAllowed } = require("./client-address-private-network-check");
@@ -261,7 +263,7 @@ async function handleSubtitles(type, rawId, baseUrl) {
       return { subtitles: [] };
     }
 
-    let rawSubs = [];
+    let rawSubs = await fetchMovySubtitles(tmdbId, normType, season, episode);
     try {
       rawSubs = [];
     } catch (e) {
