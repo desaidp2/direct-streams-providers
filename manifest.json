@@ -1,6 +1,6 @@
 {
   "name": "Direct Streams Providers",
-  "version": "1.0.14",
+  "version": "1.0.16",
   "scrapers": [
     {
       "id": "7movies",
@@ -13,7 +13,7 @@
         "tv"
       ],
       "filename": "providers/7movies.js",
-      "enabled": true,
+      "enabled": false,
       "formats": [
         "mp4",
         "m3u8"
@@ -34,7 +34,7 @@
         "tv"
       ],
       "filename": "providers/movy.js",
-      "enabled": true,
+      "enabled": false,
       "formats": [
         "m3u8"
       ],
@@ -54,7 +54,7 @@
         "tv"
       ],
       "filename": "providers/flystream.js",
-      "enabled": true,
+      "enabled": false,
       "formats": [
         "m3u8",
         "mp4"
@@ -80,6 +80,28 @@
         "m3u8"
       ],
       "logo": "https://www.google.com/s2/favicons?domain=cinejoy.to&sz=128",
+      "contentLanguage": [
+        "en"
+      ]
+    },
+    {
+      "id": "vidy",
+      "name": "Vidy",
+      "description": "Vidy sources from the wecollege API - direct HLS/MP4 with multilingual subtitles",
+      "version": "1.0.0",
+      "author": "Community",
+      "supportedTypes": [
+        "movie",
+        "tv"
+      ],
+      "filename": "providers/vidy.js",
+      "enabled": true,
+      "formats": [
+        "m3u8",
+        "mp4",
+        "mkv"
+      ],
+      "logo": "https://www.google.com/s2/favicons?domain=vidy.st&sz=128",
       "contentLanguage": [
         "en"
       ]
