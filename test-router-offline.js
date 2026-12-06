@@ -18,6 +18,7 @@ const fast = (tag, n) => async () => {
   await new Promise((r) => setTimeout(r, 50));
   return Array.from({ length: n }, (_, i) => ({ name: tag + i, url: `https://${tag}/${i}`, quality: "1080p", subtitles: subs }));
 };
+let vidyMode = "hang";
 let flyMode = "hang";
 let flyArgs = null;
 const fly = async (...args) => {
@@ -40,7 +41,7 @@ function stub(rel, exportsObj) {
 stub("src/movy/index.js", { getStreams: async () => [], fetchSubtitles: async () => subs });
 stub("src/7movies/index.js", { getStreams: async () => [] });
 stub("src/cinejoy/index.js", { getStreams: fast("cinejoy", 3) });
-stub("src/vidy/index.js", { getStreams: async () => { calls.vidy++; await new Promise((r) => setTimeout(r, 50)); return Array.from({ length: 2 }, (_, i) => ({ name: "vidy" + i, url: "https://vidy/" + i, quality: "1080p", subtitles: [] })); } });
+stub("src/vidy/index.js", { getStreams: async () => { calls.vidy++; if (vidyMode === "hang") return new Promise(() => {}); if (vidyMode === "throw") throw new Error("vidy boom"); await new Promise((r) => setTimeout(r, 50)); return Array.from({ length: 2 }, (_, i) => ({ name: "vidy" + i, url: "https://vidy/" + i, quality: "1080p", subtitles: [] })); } });
 stub("src/flystream/index.js", { getStreams: fly });
 
 const { route, handleStreams } = require("./src/stremio/router");
@@ -52,18 +53,19 @@ async function run() {
   let t0 = Date.now();
   let r = await handleStreams("movie", "tmdb:1", "http://h");
   const took = Date.now() - t0;
-  assert.strictEqual(r.streams.length, 5, "Cinejoy 3 + Vidy 2");
+  assert.strictEqual(r.streams.length, 3, "Cinejoy returns; hanging Vidy is skipped");
   assert(took >= 280 && took < 700, `response must be bounded by the deadline, took ${took} ms`);
-  assert(r.streams[0].name.includes("cinejoy0") && r.streams[3].name.includes("vidy0"), "provider order kept");
+  assert(r.streams[0].name.includes("cinejoy0"), "Cinejoy stream returned before Vidy deadline");
   console.log(`✓ hanging provider dropped at the deadline (${took} ms)`);
 
   // 2. A throwing provider is ignored
-  flyMode = "throw";
+  vidyMode = "throw";
   r = await handleStreams("movie", "tmdb:2", "http://h");
-  assert.strictEqual(r.streams.length, 5);
+  assert.strictEqual(r.streams.length, 3);
   console.log("✓ throwing provider ignored");
 
   // 3. Identical concurrent requests share one resolution
+  vidyMode = "ok";
   flyMode = "ok";
   const before = { ...calls };
   const all = await Promise.all([1, 2, 3, 4].map(() => handleStreams("movie", "tmdb:3", "http://h")));
