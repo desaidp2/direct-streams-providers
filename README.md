@@ -1,12 +1,12 @@
 # Direct Streams Providers
 
-[![Version](https://img.shields.io/badge/version-1.0.15-blue.svg)](manifest.json)
+[![Version](https://img.shields.io/badge/version-1.0.16-blue.svg)](manifest.json)
 [![Platform](https://img.shields.io/badge/platform-Nuvio%20%7C%20WuPlay%20%7C%20Stremio-green.svg)](https://nuvioapp.space)
 [![Playback Verified](https://img.shields.io/badge/playback-verified%20live%20✅-brightgreen.svg)](docs/assets/movy_playback_osd.png)
 
 A high-performance, low-memory direct video streaming suite that provides fast, account-free streams for **Nuvio**, **WuPlay**, and **Stremio**.
 
-Currently includes **Cinejoy**, **7movies.ac**, **movy.sx** and **flystream.net**. All scrapers resolve direct MP4 and HLS streams (up to 4K / 2160p) complete with localized subtitle tracks and ExoPlayer native header forwarding.
+The Stremio router is configured to query **Cinejoy** and **Vidy**. Other provider implementations remain in the repository but are disabled in the Stremio manifest/router. All scrapers resolve direct MP4 and HLS streams (up to 4K / 2160p) complete with localized subtitle tracks and ExoPlayer native header forwarding.
 
 ---
 
@@ -35,6 +35,7 @@ Tested and verified live on **onn. 4K Plus Streaming (Android TV)** running Nuvi
 ## Providers
 
 - **Cinejoy** — resolves Cinejoy movie and series streams through its encrypted gateway and WebAssembly request handshake, returning direct HLS playlists with embedded subtitle tracks.
+- **Vidy** — resolves Vidy movie and series streams through the shared wecollege `mvm1` seed/decryption API, checking all 16 regional backends and returning non-DRM direct streams with subtitle tracks. Regional language filters are applied for German (Munich), English (Austin), and Hindi (Delhi).
 - **7Movies** — resolves 7movies.ac's VidLink upstream: direct MP4, 360p–1080p, with captions.
 - **Movy** — resolves movy.sx's stream API (api.wecollege.net). Custom seed handshake ("mvm1") decrypted using 100% pure ECMAScript byte codecs (QuickJS/Hermes safe). Direct HLS up to 2160p (4K) with subtitle tracks. Asks the site's 13 original-audio servers in the site's order (Miami + Boise first, then a sliding window of 3), so titles only the fallback servers carry (e.g. Reno 900p) are found too. See [Movy server fallback](docs/movy-server-fallback.md).
 - **FlyStream** — resolves flystream.net's JSON stream API (`/api/streams`), ported from the hostreamio Dart `FlyStreamScraper`: title/year/IMDb looked up from the TMDB id, one row per HLS quality plus an **Auto** row (sources tagged `S1`, `S2`, …), with the challenge-browser session cookies forwarded to ExoPlayer (`reauth=session`). Needs the self-hosted companion (a Raspberry Pi or any Linux box running `server.js`). See [FlyStream Companion Guide](docs/flystream-companion.md).
