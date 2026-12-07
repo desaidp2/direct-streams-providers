@@ -224,8 +224,8 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
     : "[DirectStreams]\\n" + (s.name || providerTag);
   const displayTitle = isCinejoy && !s.externalUrl
     ? mediaIcon + " " + (s.title || s.quality || "STREAM")
-      + "\\n🎞️ HLS  ·  ⚡ DIRECT CDN  ·  🛡️ NO DEBRID"
-      + (subtitles.length ? `\\n💬 ${subtitles.length} SUBTITLE TRACK(S)` : "\\n🔇 NO SUBTITLES")
+      + "\\n🎞️ HLS  ·  ⚡ DIRECT"
+      + (subtitles.length ? `\\n💬 ${subtitles.length} SUBS` : "")
     : s.externalUrl ? (s.title || s.name || "Open external player") : (s.title || s.quality || "Stream") + "\\n" + directTag + subCount;
 
   const stream = {
