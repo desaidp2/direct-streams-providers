@@ -216,7 +216,7 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   // Stremio labels; server discovery, extraction, URLs and playback headers stay untouched.
   const isCinejoy = providerTag === "Cinejoy";
   const cinejoyServer = isCinejoy
-    ? String(s.name || "").replace(/^Cinejoy\\s*[-·]\\s*/i, "").replace(/\\s*[-·]\\s*HLS$/i, "").trim().toUpperCase()
+    ? String(s.name || "").replace(/^Cinejoy(?:\\s*[-·]\\s*|\\s+)/i, "").replace(/\\s*[-·]\\s*HLS$/i, "").trim().toUpperCase()
     : "";
   const mediaIcon = /^S\\d+E\\d+/i.test(s.title || "") ? "📺" : "🎬";
   const cinejoyTitle = String(s.title || s.quality || "STREAM");
