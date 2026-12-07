@@ -218,11 +218,14 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   const cinejoyServer = isCinejoy
     ? String(s.name || "").replace(/^Cinejoy\\s*[-·]\\s*/i, "").replace(/\\s*[-·]\\s*HLS$/i, "").trim().toUpperCase()
     : "";
+  const mediaIcon = /^S\\d+E\\d+/i.test(s.title || "") ? "📺" : "🎬";
   const displayName = isCinejoy
-    ? "◈ NEO STREAM NETWORK\\n◈ CINEJOY · " + (cinejoyServer || "SERVER")
+    ? "🟢 ◈ NEO STREAM NETWORK\\n📡 ◈ CINEJOY · " + (cinejoyServer || "SERVER") + " · 🟩"
     : "[DirectStreams]\\n" + (s.name || providerTag);
   const displayTitle = isCinejoy && !s.externalUrl
-    ? "🟢 " + (s.title || s.quality || "STREAM").replace(/^Movie\\s*[-·]\\s*/i, "MOVIE · ").replace(/^S(\\d+)E(\\d+)\\s*[-·]\\s*/i, "S$1E$2 · ") + "\\n⚡ DIRECT CDN (NO DEBRID)" + subCount
+    ? mediaIcon + " " + (s.title || s.quality || "STREAM")
+      + "\\n🎞️ HLS  ·  ⚡ DIRECT CDN  ·  🛡️ NO DEBRID"
+      + (subtitles.length ? `\\n💬 ${subtitles.length} SUBTITLE TRACK(S)` : "\\n🔇 NO SUBTITLES")
     : s.externalUrl ? (s.title || s.name || "Open external player") : (s.title || s.quality || "Stream") + "\\n" + directTag + subCount;
 
   const stream = {
