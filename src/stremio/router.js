@@ -212,10 +212,22 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
 
   const subCount = subtitles.length ? ` | 💬 ${subtitles.length} subs` : "";
   const directTag = "⚡ Direct CDN (No Debrid)";
+  // Matrix-style presentation is deliberately limited to Cinejoy. This changes only
+  // Stremio labels; server discovery, extraction, URLs and playback headers stay untouched.
+  const isCinejoy = providerTag === "Cinejoy";
+  const cinejoyServer = isCinejoy
+    ? String(s.name || "").replace(/^Cinejoy\\s*[-·]\\s*/i, "").replace(/\\s*[-·]\\s*HLS$/i, "").trim().toUpperCase()
+    : "";
+  const displayName = isCinejoy
+    ? "◈ NEO STREAM NETWORK\\n◈ CINEJOY · " + (cinejoyServer || "SERVER")
+    : "[DirectStreams]\\n" + (s.name || providerTag);
+  const displayTitle = isCinejoy && !s.externalUrl
+    ? "🟢 " + (s.title || s.quality || "STREAM").replace(/^Movie\\s*[-·]\\s*/i, "MOVIE · ").replace(/^S(\\d+)E(\\d+)\\s*[-·]\\s*/i, "S$1E$2 · ") + "\\n⚡ DIRECT CDN (NO DEBRID)" + subCount
+    : s.externalUrl ? (s.title || s.name || "Open external player") : (s.title || s.quality || "Stream") + "\\n" + directTag + subCount;
 
   const stream = {
-    name: "[DirectStreams]\n" + (s.name || providerTag),
-    title: s.externalUrl ? (s.title || s.name || "Open external player") : (s.title || s.quality || "Stream") + "\n" + directTag + subCount,
+    name: displayName,
+    title: displayTitle,
     subtitles,
   };
   if (typeof s.externalUrl === "string" && /^https:\/\//i.test(s.externalUrl)) {
