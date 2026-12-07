@@ -240,12 +240,14 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
     "⚡ DIRECT",
     "🟢 HTTP",
   ].join("  •  ");
+  // Stremio's stream picker may flatten labels, so keep the Matrix layout readable
+  // as a single line. This is presentation-only; provider resolution is unchanged.
   const displayName = isCinejoy
-    ? "🟩 [THE ONE] 🟩\n☎️ CINEJOY · " + (cinejoyServer || "SERVER")
-    : "[DirectStreams]\n" + (s.name || providerTag);
+    ? "🟩 [THE ONE] 🟩  ☎️ CINEJOY · " + (cinejoyServer || "SERVER")
+    : "[DirectStreams] · " + (s.name || providerTag);
   const displayTitle = isCinejoy && !s.externalUrl
-    ? "🕶️ " + (resolutionLabel ? resolutionLabel + " · " : "") + "⚡\n🐇 " + mediaIcon + " " + cinejoyTitle + " 🐇\n" + cinejoyDetails
-    : s.externalUrl ? (s.title || s.name || "Open external player") : (s.title || s.quality || "Stream") + "\n" + directTag + subCount;
+    ? "🕶️ " + (resolutionLabel ? resolutionLabel + " · " : "") + "🐇 " + mediaIcon + " " + cinejoyTitle + " 🐇  |  " + cinejoyDetails
+    : s.externalUrl ? (s.title || s.name || "Open external player") : (s.title || s.quality || "Stream") + " · " + directTag + subCount;
 
   const stream = {
     name: displayName,
