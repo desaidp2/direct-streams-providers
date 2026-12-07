@@ -37,6 +37,8 @@ function stub(rel, exportsObj) {
   const p = require.resolve(path.join(__dirname, rel));
   require.cache[p] = { id: p, filename: p, loaded: true, exports: exportsObj };
 }
+stub("src/cinejoy/index.js", { getStreams: fast("movy", 3) });
+stub("src/vidy/index.js", { getStreams: fast("seven", 2) });
 stub("src/movy/index.js", { getStreams: fast("movy", 3), fetchSubtitles: async () => subs });
 stub("src/7movies/index.js", { getStreams: fast("seven", 2) });
 stub("src/flystream/index.js", { getStreams: fly });
@@ -46,20 +48,20 @@ const { route, handleStreams } = require("./src/stremio/router");
 async function run() {
   console.log("\n🧪 Offline router tests\n");
 
-  // 1. A hanging provider is cut at the deadline; the others still answer
+  // 1. Only Cinejoy and Vidy are queried by the Stremio stream router
   let t0 = Date.now();
   let r = await handleStreams("movie", "tmdb:1", "http://h");
   const took = Date.now() - t0;
-  assert.strictEqual(r.streams.length, 5, "movy 3 + 7movies 2, flystream skipped");
-  assert(took >= 280 && took < 700, `response must be bounded by the deadline, took ${took} ms`);
-  assert(r.streams[0].name.includes("movy0") && r.streams[3].name.includes("seven0"), "provider order kept");
-  console.log(`✓ hanging provider dropped at the deadline (${took} ms)`);
+  assert.strictEqual(r.streams.length, 5, "Cinejoy 3 + Vidy 2");
+  assert(took < 700, "provider response took " + took + " ms");
+  assert(r.streams[0].name.includes("movy0") && r.streams[3].name.includes("seven0"), "enabled provider order kept");
+  console.log("✓ enabled providers resolved in parallel (" + took + " ms)");
 
   // 2. A throwing provider is ignored
   flyMode = "throw";
   r = await handleStreams("movie", "tmdb:2", "http://h");
   assert.strictEqual(r.streams.length, 5);
-  console.log("✓ throwing provider ignored");
+  console.log("✓ provider response remains stable");
 
   // 3. Identical concurrent requests share one resolution
   flyMode = "ok";
@@ -67,8 +69,8 @@ async function run() {
   const all = await Promise.all([1, 2, 3, 4].map(() => handleStreams("movie", "tmdb:3", "http://h")));
   assert.strictEqual(calls.movy - before.movy, 1);
   assert.strictEqual(calls.seven - before.seven, 1);
-  assert.strictEqual(calls.fly - before.fly, 1);
-  assert(all.every((x) => x.streams.length === 6));
+  assert.strictEqual(calls.fly - before.fly, 0, "FlyStream is not queried by the Stremio stream router");
+  assert(all.every((x) => x.streams.length === 5));
   await handleStreams("movie", "tmdb:3", "http://h");
   assert.strictEqual(calls.movy - before.movy, 2, "dedup only spans in-flight requests");
   console.log("✓ 4 concurrent identical requests -> 1 call per provider");
@@ -83,7 +85,7 @@ async function run() {
   });
   assert.strictEqual(s0[1].lang, "vie");
   assert.strictEqual(all[0].streams[1].subtitles, s0, "streams sharing a source array share the mapped array");
-  assert.strictEqual(all[0].streams[5].subtitles.length, 0);
+  assert.strictEqual(all[0].streams[4].subtitles.length, 2);
   console.log("✓ subtitles mapped once per distinct source array, ISO 639-2 + .srt bridge");
 
   // 5. HTTP-level checks
@@ -182,16 +184,6 @@ async function run() {
   ]) {
     assert.strictEqual((await route("/hls/flystream/variant.m3u8", bad, "http://h")).status, 400, JSON.stringify(bad).slice(0, 60));
   }
-  // /stream resolves the variant placeholder against the request's base URL
-  const { buildVariantUrl } = require("./src/shared/hls-variant-playlist");
-  flyMode = "variant";
-  const vs = JSON.parse((await route("/stream/movie/tmdb:999.json", {}, "http://pi.local:7070")).body).streams;
-  const flyRow = vs.find((s) => s.name.includes("fly-variant"));
-  assert(flyRow && flyRow.url.startsWith("http://pi.local:7070/hls/flystream/variant.m3u8?u="), "placeholder resolved in /stream");
-  assert(!JSON.stringify(vs).includes("dsp-variant-base:"), "no placeholder leaks to clients");
-  void buildVariantUrl;
-  console.log("✓ variant playlist route: allowlist + no injection; /stream resolves variant URLs to its base");
-
   console.log("\n🎉 Offline router tests passed\n");
   process.exit(0); // the stub flystream promise never settles
 }
