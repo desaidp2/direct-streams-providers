@@ -219,13 +219,22 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
     ? String(s.name || "").replace(/^Cinejoy\\s*[-·]\\s*/i, "").replace(/\\s*[-·]\\s*HLS$/i, "").trim().toUpperCase()
     : "";
   const mediaIcon = /^S\\d+E\\d+/i.test(s.title || "") ? "📺" : "🎬";
+  const cinejoyTitle = String(s.title || s.quality || "STREAM");
+  const variantCount = cinejoyTitle.match(/(\\d+)\\s+quality variant/i)?.[1];
+  const audioCount = cinejoyTitle.match(/(\\d+)\\s+audio track/i)?.[1];
+  const specPills = [
+    "〔🎞 HLS〕",
+    "〔⚡ DIRECT〕",
+    "〔⚙ AUTO〕",
+    ...(variantCount ? [`〔🧩 ${variantCount} VARIANTS〕`] : []),
+    ...(audioCount ? [`〔🔊 ${audioCount} AUDIO〕`] : []),
+    ...(subtitles.length ? [`〔💬 ${subtitles.length} SUBS〕`] : []),
+  ].join(" ");
   const displayName = isCinejoy
-    ? "🟢 ◈ NEO STREAM NETWORK\\n📡 ◈ CINEJOY · " + (cinejoyServer || "SERVER") + " · 🟩"
+    ? "🟢 ◈ NΞO STREAM NETWORK ◈\\n📡 ⟦ CINEJOY ⟧ " + (cinejoyServer || "SERVER") + " · 🟩"
     : "[DirectStreams]\\n" + (s.name || providerTag);
   const displayTitle = isCinejoy && !s.externalUrl
-    ? mediaIcon + " " + (s.title || s.quality || "STREAM")
-      + "\\n🎞️ HLS  ·  ⚡ DIRECT"
-      + (subtitles.length ? `\\n💬 ${subtitles.length} SUBS` : "")
+    ? mediaIcon + " " + cinejoyTitle + "\\n" + specPills
     : s.externalUrl ? (s.title || s.name || "Open external player") : (s.title || s.quality || "Stream") + "\\n" + directTag + subCount;
 
   const stream = {
