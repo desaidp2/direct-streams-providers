@@ -216,9 +216,13 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   // Stremio labels; server discovery, extraction, URLs and playback headers stay untouched.
   const isCinejoy = providerTag === "Cinejoy";
   const cinejoyServer = isCinejoy
-    ? String(s.name || "").replace(/^Cinejoy(?:\\s*[-·]\\s*|\\s+)/i, "").replace(/\\s*[-·]\\s*HLS$/i, "").trim().toUpperCase()
+    ? String(s.name || "")
+        .replace(/^Cinejoy\s*[-·]?\s*/i, "")
+        .replace(/\s*[-·]\s*HLS$/i, "")
+        .trim()
+        .toUpperCase()
     : "";
-  const mediaIcon = /^S\\d+E\\d+/i.test(s.title || "") ? "📺" : "🎬";
+  const mediaIcon = /^S\d+E\d+/i.test(s.title || "") ? "📺" : "🎬";
   const cinejoyTitle = String(s.title || s.quality || "STREAM");
   const metadataPills = [
     s.encode ? `🟢 ${String(s.encode).toUpperCase()}` : "",
@@ -230,18 +234,18 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   const resolutionLabel = s.resolution ? String(s.resolution).toUpperCase() : "";
   const qualityLabel = s.quality ? String(s.quality).toUpperCase() : "AUTO";
   const cinejoyDetails = [
-    `💊 ${qualityLabel}`,
+    `💊 ${qualityLabel}` ,
     ...metadataPills,
     "🎞 HLS",
     "⚡ DIRECT",
     "🟢 HTTP",
   ].join("  •  ");
   const displayName = isCinejoy
-    ? "🟩 [THE ONE] 🟩\\n☎️ CINEJOY · " + (cinejoyServer || "SERVER")
-    : "[DirectStreams]\\n" + (s.name || providerTag);
+    ? "🟩 [THE ONE] 🟩\n☎️ CINEJOY · " + (cinejoyServer || "SERVER")
+    : "[DirectStreams]\n" + (s.name || providerTag);
   const displayTitle = isCinejoy && !s.externalUrl
-    ? "🕶️ " + (resolutionLabel ? resolutionLabel + " · " : "") + "⚡\\n🐇 " + mediaIcon + " " + cinejoyTitle + " 🐇\\n" + cinejoyDetails
-    : s.externalUrl ? (s.title || s.name || "Open external player") : (s.title || s.quality || "Stream") + "\\n" + directTag + subCount;
+    ? "🕶️ " + (resolutionLabel ? resolutionLabel + " · " : "") + "⚡\n🐇 " + mediaIcon + " " + cinejoyTitle + " 🐇\n" + cinejoyDetails
+    : s.externalUrl ? (s.title || s.name || "Open external player") : (s.title || s.quality || "Stream") + "\n" + directTag + subCount;
 
   const stream = {
     name: displayName,
