@@ -220,21 +220,27 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
     : "";
   const mediaIcon = /^S\\d+E\\d+/i.test(s.title || "") ? "📺" : "🎬";
   const cinejoyTitle = String(s.title || s.quality || "STREAM");
-  const variantCount = cinejoyTitle.match(/(\\d+)\\s+quality variant/i)?.[1];
-  const audioCount = cinejoyTitle.match(/(\\d+)\\s+audio track/i)?.[1];
-  const specPills = [
-    "〔🎞 HLS〕",
-    "〔⚡ DIRECT〕",
-    "〔⚙ AUTO〕",
-    ...(variantCount ? [`〔🧩 ${variantCount} VARIANTS〕`] : []),
-    ...(audioCount ? [`〔🔊 ${audioCount} AUDIO〕`] : []),
-    ...(subtitles.length ? [`〔💬 ${subtitles.length} SUBS〕`] : []),
-  ].join(" ");
+  const metadataPills = [
+    s.encode ? `🟢 ${String(s.encode).toUpperCase()}` : "",
+    Array.isArray(s.visualTags) && s.visualTags.length ? `🌈 ${s.visualTags.join(" ✨ ")}` : "",
+    Array.isArray(s.audioTags) && s.audioTags.length ? `🎧 ${s.audioTags.join(" 🔊 ")}` : "",
+    Array.isArray(s.languages) && s.languages.length ? `🌍 ${s.languages.join(", ")}` : "",
+    subtitles.length ? `💬 ${subtitles.length} SUBS` : "",
+  ].filter(Boolean);
+  const resolutionLabel = s.resolution ? String(s.resolution).toUpperCase() : "";
+  const qualityLabel = s.quality ? String(s.quality).toUpperCase() : "AUTO";
+  const cinejoyDetails = [
+    `💊 ${qualityLabel}`,
+    ...metadataPills,
+    "🎞 HLS",
+    "⚡ DIRECT",
+    "🟢 HTTP",
+  ].join("  •  ");
   const displayName = isCinejoy
-    ? "🟢 ◈ NΞO STREAM NETWORK ◈\\n📡 ⟦ CINEJOY ⟧ " + (cinejoyServer || "SERVER") + " · 🟩"
+    ? "🟩 [THE ONE] 🟩\\n☎️ CINEJOY · " + (cinejoyServer || "SERVER")
     : "[DirectStreams]\\n" + (s.name || providerTag);
   const displayTitle = isCinejoy && !s.externalUrl
-    ? mediaIcon + " " + cinejoyTitle + "\\n" + specPills
+    ? "🕶️ " + (resolutionLabel ? resolutionLabel + " · " : "") + "⚡\\n🐇 " + mediaIcon + " " + cinejoyTitle + " 🐇\\n" + cinejoyDetails
     : s.externalUrl ? (s.title || s.name || "Open external player") : (s.title || s.quality || "Stream") + "\\n" + directTag + subCount;
 
   const stream = {
