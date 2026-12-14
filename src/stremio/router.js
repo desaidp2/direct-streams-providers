@@ -82,8 +82,8 @@ function injectCompanionUrl(code, url) {
 const MANIFEST = {
   id: "community.directstreamsproviders",
   version: "1.0.15",
-  name: "Direct Streams Providers",
-  description: "Direct streams from Cinejoy",
+  name: "Cinejoy Direct Streams",
+  description: "Cinejoy only: direct HLS streams from all available Cinejoy servers, including 4K when available",
   resources: ["stream", "subtitles"],
   types: ["movie", "series"],
   idPrefixes: ["tt", "tmdb:"],
@@ -94,7 +94,7 @@ const MANIFEST = {
   },
 };
 
-// Cinejoy only is enabled for this test branch.
+// Cinejoy is the only active Stremio stream provider. Its resolver returns one stream per server that resolves successfully.
 const PROVIDERS = [
   { tag: "Cinejoy", getStreams: getCinejoyStreams },
 ];
