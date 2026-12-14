@@ -16,8 +16,6 @@ const { resolveTmdbId } = require("./id-resolver");
 const { toIso6392 } = require("./languages");
 const { fetchSubtitles: fetchMovySubtitles } = require("../movy/index");
 const { getStreams: getCinejoyStreams } = require("../cinejoy/index");
-const { getStreams: get7MoviesStreams } = require("../7movies/index");
-const { getStreams: getMovyStreams } = require("../movy/index");
 const { getStreams: getFlyStreamStreams } = require("../flystream/index");
 const { CORS_HEADERS } = require("./http-constants");
 const { handleSubtitleProxy } = require("./subtitle-proxy");
@@ -85,7 +83,7 @@ const MANIFEST = {
   id: "community.directstreamsproviders",
   version: "1.0.15",
   name: "Direct Streams Providers",
-  description: "Direct streams from Cinejoy, 7Movies and Movy",
+  description: "Direct streams from Cinejoy",
   resources: ["stream", "subtitles"],
   types: ["movie", "series"],
   idPrefixes: ["tt", "tmdb:"],
@@ -96,11 +94,9 @@ const MANIFEST = {
   },
 };
 
-// Cinejoy, 7Movies and Movy are enabled for this test branch.
+// Cinejoy only is enabled for this test branch.
 const PROVIDERS = [
   { tag: "Cinejoy", getStreams: getCinejoyStreams },
-  { tag: "7Movies", getStreams: get7MoviesStreams },
-  { tag: "Movy", getStreams: getMovyStreams },
 ];
 
 // Each provider gets this long; a late provider is dropped from the response instead of
