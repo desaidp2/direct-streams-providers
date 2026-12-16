@@ -95,7 +95,7 @@ const MANIFEST = {
   },
 };
 
-// Cinejoy is the only active Stremio stream provider. Its resolver returns one stream per server that resolves successfully.
+// All three providers are active. Each provider returns its own independently selectable stream list.
 const PROVIDERS = [
   { tag: "Cinejoy", getStreams: getCinejoyStreams },
   { tag: "Movy", getStreams: getMovyStreams },
