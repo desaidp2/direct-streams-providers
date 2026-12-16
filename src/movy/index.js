@@ -37,7 +37,7 @@ const STREAM_HEADERS = {
 
 // movy.sx's original-audio servers in the site's own order (player script, 2026-11-08). The site
 // also lists dubbed servers (munich, berlin: German; paris: French; delhi: Hindi; cancun: Spanish)
-// and anikoto (anime); those are deliberately not asked.
+// and anikoto (anime). Delhi is queried separately as an optional Hindi source.
 const ORIGINAL_AUDIO_SERVERS = [
   "miami", "boise", "nashville", "chicago", "vegas", "reno", "oakland",
   "seattle", "phoenix", "atlanta", "portland", "austin", "dallas",
@@ -361,9 +361,10 @@ async function getStreams(tmdbId, mediaType, season, episode, opts) {
         const episodeLabel = type === "tv"
           ? "S" + String(s).padStart(2, "0") + "E" + String(ep).padStart(2, "0")
           : "Movie";
+        const isHindiServer = server === "delhi";
         const row = {
-          name: "Movy " + serverTitle(server) + " - " + quality,
-          title: episodeLabel + " - " + qualityText + " HLS",
+          name: "Movy " + (isHindiServer ? "Delhi (Hindi)" : serverTitle(server)) + " - " + quality,
+          title: episodeLabel + " - " + (isHindiServer ? "Hindi - " : "") + qualityText + " HLS",
           url,
           quality,
           headers: STREAM_HEADERS,
@@ -382,19 +383,34 @@ async function getStreams(tmdbId, mediaType, season, episode, opts) {
       const payload = await fetchServerSources(server, params, cleanId, timeoutMs);
       return payload;
     };
-    const primary = await Promise.all(PRIMARY_SERVERS.map(async (server) => {
-      const remaining = left();
-      if (remaining < MIN_BATCH_MS || state.rateLimited) return null;
-      try {
-        return { server, payload: await ask(server, Math.min(requestTimeoutMs, remaining)) };
-      } catch (err) {
-        noteFailure(err);
-        return null;
-      }
-    }));
+    // Delhi is a Hindi-dubbed option, not a replacement for the original-audio servers.
+    // Query it alongside Miami/Boise so it is not starved by the longer fallback sweep.
+    const [primary, delhiResult] = await Promise.all([
+      Promise.all(PRIMARY_SERVERS.map(async (server) => {
+        const remaining = left();
+        if (remaining < MIN_BATCH_MS || state.rateLimited) return null;
+        try {
+          return { server, payload: await ask(server, Math.min(requestTimeoutMs, remaining)) };
+        } catch (err) {
+          noteFailure(err);
+          return null;
+        }
+      })),
+      (async () => {
+        const remaining = left();
+        if (remaining < MIN_BATCH_MS || state.rateLimited) return null;
+        try {
+          return await ask("delhi", Math.min(requestTimeoutMs, remaining));
+        } catch (err) {
+          noteFailure(err);
+          return null;
+        }
+      })(),
+    ]);
     for (const result of primary) {
       if (result && result.payload) collect(result.payload, result.server);
     }
+    if (delhiResult) collect(delhiResult, "delhi");
 
     if (!state.rateLimited && left() >= MIN_BATCH_MS) {
       await walkFallback(FALLBACK_SERVERS, ask, {
