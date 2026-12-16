@@ -22,6 +22,7 @@ const { sortByQuality } = require("./src/shared/provider-utils");
 const API = "https://api.wecollege.net";
 const ORIGINAL = ["miami", "boise", "nashville", "chicago", "vegas", "reno", "oakland", "seattle", "phoenix", "atlanta", "portland", "austin", "dallas"];
 const DUBBED = ["munich", "berlin", "paris", "delhi", "cancun", "anikoto"];
+const ALL_SERVER_NAMES = [...ORIGINAL, ...DUBBED];
 
 let world; // per-test behaviour + call log
 function resetWorld(over) {
@@ -90,12 +91,12 @@ const src = (q, tag) => ({ url: `https://cdn.example/${tag}/${q}.m3u8`, quality:
 async function run() {
   console.log("\n🧪 Movy fallback offline tests\n");
 
-  // 1. Primary hit: Miami answers, nothing else is asked; request carries the site's fields.
+  // 1. Primary hit: Miami answers; all original-audio servers are still checked for extra sources.
   resetWorld();
   world.servers.miami = { status: 200, sources: [src("2160p", "mi"), src("1080p", "mi")] };
   let s = await getStreams("1644912", "movie");
   assert.deepStrictEqual(s.map((x) => x.name), ["Movy Miami - 4K", "Movy Miami - 1080p"]);
-  assert.deepStrictEqual(served().sort(), ["boise", "miami"], "only the two primary servers on a hit");
+  assert.deepStrictEqual(served().slice().sort((a, b) => ALL_SERVER_NAMES.indexOf(a) - ALL_SERVER_NAMES.indexOf(b)), ALL_SERVER_NAMES, "all original and dubbed servers are checked even after an early hit");
   const p = world.calls.find((c) => c.server === "miami").params;
   assert.strictEqual(p.title, encodeURIComponent("Jimmy O. Yang: Finally Home"), "title is double-encoded on the wire, like the site");
   assert.deepStrictEqual(
@@ -104,9 +105,9 @@ async function run() {
     "round 1 sends the site's full field set"
   );
   assert(p.seed, "seed sent");
-  console.log("✓ primary hit: Miami/Boise only, site field set on round 1");
+  console.log("✓ primary hit: every original-audio server checked, site field set on round 1");
 
-  // 2. The reported edge case: Miami/Boise and the first fallback batch fail; Reno has 900p.
+  // 2. The reported edge case: Miami/Boise and early fallback servers fail; Reno has 900p.
   resetWorld();
   // Live shape (2026-11-08): Reno answers one source, quality "Auto", a master with one 1600x900 variant.
   const renoUrl = "https://cdn.example/re/master.m3u8";
@@ -118,9 +119,9 @@ async function run() {
   assert.strictEqual(s[0].url, renoUrl, "the row keeps the master URL");
   assert(/ - 900p HLS$/.test(s[0].title), s[0].title);
   assert.deepStrictEqual(served().slice(0, 2).sort(), ["boise", "miami"]);
-  for (const later of ["portland", "austin", "dallas"]) assert(!served().includes(later), later + " must not be asked once Reno had sources");
-  for (const d of DUBBED) assert(!served().includes(d), d + " (dubbed) must never be asked");
-  console.log("✓ Reno 900p found (Auto master, one 1600x900 variant): sliding window stops once Reno has sources");
+  for (const later of ["oakland", "seattle", "phoenix", "atlanta", "portland", "austin", "dallas"]) assert(served().includes(later), later + " must still be checked for additional sources");
+  for (const d of DUBBED) assert(served().includes(d), d + " (dubbed) must be queried");
+  console.log("✓ Reno 900p found (Auto master, one 1600x900 variant): later servers are still checked");
 
   // 3. Sliding window: site order, at most 3 in flight, a slow failure does not block the next server.
   resetWorld();
@@ -141,7 +142,7 @@ async function run() {
   assert.deepStrictEqual(order.slice(0, 2).sort(), ["boise", "miami"]);
   const launched = world.calls.slice(2).map((c) => c.server);
   assert.deepStrictEqual(launched.slice().sort((x, y) => ORIGINAL.indexOf(x) - ORIGINAL.indexOf(y)), launched, "fallback servers launched in the site's order");
-  assert.strictEqual(order.length, ORIGINAL.length, "each original-audio server asked exactly once (no retries)");
+  assert.strictEqual(order.length, ALL_SERVER_NAMES.length, "each original and dubbed server asked exactly once (no retries)");
   assert(peak <= 3, `at most 3 fallback requests in flight, saw ${peak}`);
   const startOf = (n) => world.calls.find((c) => c.server === n).t;
   assert(startOf("dallas") < startOf("nashville") + 400, "the slow Nashville failure did not hold back later servers");
@@ -176,7 +177,7 @@ async function run() {
   world.servers.chicago = { status: 429 };
   s = await getStreams("1644917", "movie");
   assert.deepStrictEqual(s, []);
-  for (const later of ["reno", "oakland", "seattle", "phoenix", "atlanta", "portland", "austin", "dallas"]) {
+  for (const later of ["reno", "oakland", "seattle", "phoenix", "atlanta", "portland", "austin", "dallas", ...DUBBED]) {
     assert(!served().includes(later), later + " must not be asked after a 429");
   }
   console.log("✓ a 429 mid-walk stops the fallback");
@@ -189,7 +190,7 @@ async function run() {
   const took = Date.now() - t;
   assert.deepStrictEqual(s, []);
   assert(took < 1700, `lookup must respect the budget, took ${took} ms`);
-  assert(served().length < ORIGINAL.length, "not every server is asked once the budget is spent");
+  assert(served().length < ALL_SERVER_NAMES.length, "not every server is asked once the budget is spent");
   console.log(`✓ budget respected with hanging servers (${took} ms, ${served().length} servers asked)`);
 
   // 9. TV: season / episode / totalSeasons as the site sends them.
