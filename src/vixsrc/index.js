@@ -7,7 +7,10 @@
  */
 "use strict";
 
-const ORIGIN = process.env.VIXSRC_ORIGIN || "https://vixsrc.to";
+const DEFAULT_ORIGIN = process.env.VIXSRC_ORIGIN || "https://vixsrc.to";
+const DOMAIN_CONFIG_URL = "https://raw.githubusercontent.com/realbestia1/domains/refs/heads/main/domains.json";
+let cachedOrigin = process.env.VIXSRC_ORIGIN || "";
+let cachedAt = 0;
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 const TIMEOUT_MS = Number(process.env.VIXSRC_TIMEOUT_MS || 14000);
 
@@ -16,17 +19,39 @@ function validId(value) {
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
+async function getOrigin() {
+  if (process.env.VIXSRC_ORIGIN) return process.env.VIXSRC_ORIGIN.replace(/\\/$/, "");
+  if (cachedOrigin && Date.now() - cachedAt < 60000) return cachedOrigin;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const response = await fetch(DOMAIN_CONFIG_URL, { signal: controller.signal, headers: { Accept: "application/json" } });
+    if (response.ok) {
+      const config = await response.json();
+      const domain = String(config && config.vixsrc || "").trim().replace(/^https?:\\/\\//i, "").replace(/\\/$/, "");
+      if (domain && /^[a-z0-9.-]+$/i.test(domain)) cachedOrigin = "https://" + domain;
+    }
+  } catch (_) {
+    // Keep the last known domain (or the default) when the config endpoint is unavailable.
+  } finally {
+    clearTimeout(timer);
+  }
+  cachedAt = Date.now();
+  return cachedOrigin || DEFAULT_ORIGIN;
+}
+
 async function requestPage(url, referer) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
+    const origin = new URL(url).origin;
     const response = await fetch(url, {
       signal: controller.signal,
       headers: {
         "User-Agent": UA,
         "Accept": "text/html,application/json;q=0.9,*/*;q=0.8",
-        "Referer": referer || ORIGIN + "/",
-        "Origin": ORIGIN,
+        "Referer": referer || origin + "/",
+        "Origin": origin,
       },
     });
     const body = await response.text();
@@ -56,20 +81,23 @@ async function getStreams(tmdbId, type, season, episode) {
   const isTv = type === "tv" || type === "series";
   const s = Math.max(1, Number(season) || 1);
   const e = Math.max(1, Number(episode) || 1);
-  const targetUrl = isTv
-    ? `${ORIGIN}/tv/${id}/${s}/${e}/`
-    : `${ORIGIN}/movie/${id}/`;
-
   try {
-    const page = await requestPage(targetUrl, ORIGIN + "/");
+    const origin = await getOrigin();
+    const targetUrl = isTv
+      ? `${origin}/tv/${id}/${s}/${e}/`
+      : `${origin}/movie/${id}/`;
+    const page = await requestPage(targetUrl, origin + "/");
     if (!page.ok) throw new Error(`VixSrc page HTTP ${page.status}`);
     const html = page.body;
     const player = extractPlayerData(html);
     if (!player) throw new Error("VixSrc player token was not found");
 
-    const separator = player.serverUrl.includes("?") ? "&" : "?";
+    let serverUrl = new URL(player.serverUrl, origin).toString();
+    const configuredDomain = origin.replace(/^https?:\\/\\//i, "");
+    serverUrl = serverUrl.replace(/https?:\\/\\/(?:[^/]+\\.)?(?:vixcloud\\.co|vixsrc\\.to)/gi, "https://" + configuredDomain);
+    const separator = serverUrl.includes("?") ? "&" : "?";
     // The upstream extractor uses h=1 (commonly capped at 1080p); this is not a 4K guarantee.
-    const streamUrl = `${player.serverUrl}${separator}token=${encodeURIComponent(player.token)}&expires=${encodeURIComponent(player.expires)}&h=1`;
+    const streamUrl = `${serverUrl}${separator}token=${encodeURIComponent(player.token)}&expires=${encodeURIComponent(player.expires)}&h=1`;
     if (!/^https?:\/\//i.test(streamUrl)) throw new Error("VixSrc returned an invalid stream URL");
 
     const headers = {
@@ -92,4 +120,4 @@ async function getStreams(tmdbId, type, season, episode) {
   }
 }
 
-module.exports = { getStreams };
+module.exports = { getStreams, getOrigin, extractPlayerData };
