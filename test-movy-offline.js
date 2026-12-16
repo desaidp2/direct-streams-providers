@@ -131,7 +131,7 @@ async function run() {
   world.servers.nashville = { status: 500, delayMs: 400 }; // slow failure
   const origFetch = global.fetch;
   global.fetch = async (url, init) => {
-    const isSrc = String(url).includes("/sources?") && !/\/(miami|boise)\//.test(String(url));
+    const isSrc = String(url).includes("/sources?") && !/\/(miami|boise|delhi)\//.test(String(url));
     if (isSrc) peak = Math.max(peak, ++inFlight);
     try { return await origFetch(url, init); } finally { if (isSrc) inFlight--; }
   };
@@ -140,13 +140,14 @@ async function run() {
   assert.deepStrictEqual(s, []);
   const order = served();
   assert.deepStrictEqual(order.slice(0, 2).sort(), ["boise", "miami"]);
-  const launched = world.calls.slice(2).map((c) => c.server);
-  assert.deepStrictEqual(launched.slice().sort((x, y) => ORIGINAL.indexOf(x) - ORIGINAL.indexOf(y)), launched, "fallback servers launched in the site's order");
+  const launched = world.calls.filter((c) => !["miami", "boise", "delhi"].includes(c.server)).map((c) => c.server);
+  const fallbackOrder = [...ORIGINAL.slice(2), ...DUBBED.filter((name) => name !== "delhi")];
+  assert.deepStrictEqual(launched, fallbackOrder, "all remaining servers launched in the site's order");
   assert.strictEqual(order.length, ALL_SERVER_NAMES.length, "each original and dubbed server asked exactly once (no retries)");
   assert(peak <= 3, `at most 3 fallback requests in flight, saw ${peak}`);
   const startOf = (n) => world.calls.find((c) => c.server === n).t;
   assert(startOf("dallas") < startOf("nashville") + 400, "the slow Nashville failure did not hold back later servers");
-  console.log(`✓ all 13 servers once, site order, sliding window (peak ${peak} in flight), slow failure non-blocking`);
+  console.log(`✓ all original and dubbed servers once, site order, sliding window (peak ${peak} in flight), slow failure non-blocking`);
 
   // 4. One seed for the whole title, however many servers are asked.
   assert.strictEqual(world.seedCalls, 1, "one seed fetch per title");
