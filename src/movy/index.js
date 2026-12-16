@@ -325,64 +325,113 @@ async function getStreams(tmdbId, mediaType, season, episode, opts) {
     const type = mediaType === "tv" ? "tv" : "movie";
     const s = type === "tv" ? Math.max(1, parseInt(season, 10) || 1) : null;
     const ep = type === "tv" ? Math.max(1, parseInt(episode, 10) || 1) : null;
+    const key = type + ":" + cleanId + ":" + (s || 0) + ":" + (ep || 0);
+    const cached = streamCache.get(key);
+    if (cached) return cached.map((row) => Object.assign({}, row));
+
+    const budgetMs = (opts && opts.budgetMs) || LOOKUP_BUDGET_MS;
     const requestTimeoutMs = (opts && opts.requestTimeoutMs) || REQUEST_TIMEOUT_MS;
+    const started = Date.now();
+    const left = () => Math.max(0, budgetMs - (Date.now() - started));
+    const state = { rateLimited: false, sawTimeout: false };
+    const subtitlesPromise = fetchSubtitles(cleanId, type, s, ep);
 
-    // Match EasyProxy's Movy extractor: request the per-title seed, then
-    // decrypt the Miami /sources response and use its ready-to-play playlist.
-    const seedRes = await timeout(
-      fetch(API + "/seed?mediaId=" + encodeURIComponent(cleanId), { headers: API_HEADERS }),
-      requestTimeoutMs
-    );
-    if (!seedRes.ok) throw httpError("seed", seedRes.status);
-    const seedData = await seedRes.json();
-    if (!seedData || !seedData.seed) return [];
-
-    const params = {
-      mediaType: type,
-      tmdbId: Number(cleanId),
-      enc: 2,
-      seed: seedData.seed,
-    };
-    if (type === "tv") {
-      params.seasonId = s;
-      params.episodeId = ep;
+    // Movy expects the same title/year/IMDb metadata its own player sends.
+    // The detail page is optional: ID-native requests still work without it.
+    const detail = await timeout(fetchDetailParams(cleanId, type), Math.min(DETAIL_WAIT_MS, left()));
+    if (left() < MIN_BATCH_MS) {
+      const subs = await subtitlesPromise;
+      return [];
     }
-    const sourcesRes = await timeout(
-      fetch(API + "/miami/sources?" + buildQuery(params), { headers: API_HEADERS }),
-      requestTimeoutMs
-    );
-    if (!sourcesRes.ok) throw httpError("sources", sourcesRes.status);
-    const payload = JSON.parse(decryptSources(await sourcesRes.text(), seedData.seed, cleanId));
-    const playlist = String(payload && payload.playlist || "").trim();
-    if (!/^https:\/\//i.test(playlist)) return [];
+    const params = siteParams(type, cleanId, detail, s, ep);
+    const rows = [];
+    const seen = new Set();
 
-    const subtitles = Array.isArray(payload.subtitles)
-      ? payload.subtitles.filter((sub) => sub && (sub.url || sub.file)).slice(0, 80).map((sub) => ({
-          url: sub.url || sub.file,
-          language: sub.language || sub.lang || "und",
-          name: sub.display || sub.label || sub.language || "Subtitle",
+    const collect = (payload, server) => {
+      const sources = Array.isArray(payload && payload.sources) ? payload.sources
+        : Array.isArray(payload && payload.streams) ? payload.streams
+        : payload && payload.playlist ? [payload] : [];
+      for (const source of sources) {
+        if (!source || typeof source !== "object") continue;
+        const url = String(source.url || source.file || source.src || source.playlist || "").trim();
+        if (!/^https?:\/\//i.test(url) || seen.has(url)) continue;
+        seen.add(url);
+        const rawQuality = source.quality || source.label || source.name || "Auto";
+        const quality = /^auto$/i.test(String(rawQuality)) ? "Auto" : qualityLabel(rawQuality);
+        const language = String(source.language || source.lang || "").trim();
+        const qualityText = quality === "Unknown" && language
+          ? "Unknown (" + language + ")"
+          : quality;
+        const episodeLabel = type === "tv"
+          ? "S" + String(s).padStart(2, "0") + "E" + String(ep).padStart(2, "0")
+          : "Movie";
+        const row = {
+          name: "Movy " + serverTitle(server) + " - " + quality,
+          title: episodeLabel + " - " + qualityText + " HLS",
+          url,
+          quality,
           headers: STREAM_HEADERS,
-        }))
-      : [];
+          behaviorHints: { notWebReady: true, proxyHeaders: { request: STREAM_HEADERS } },
+          subtitles: [],
+        };
+        rows.push(row);
+      }
+    };
 
-    return [{
-      name: "Movy - HLS",
-      title: type === "tv"
-        ? "S" + String(s).padStart(2, "0") + "E" + String(ep).padStart(2, "0") + " - HLS"
-        : "Movie - HLS",
-      url: playlist,
-      quality: "Auto",
-      headers: STREAM_HEADERS,
-      behaviorHints: {
-        notWebReady: true,
-        proxyHeaders: { request: STREAM_HEADERS },
-      },
-      subtitles,
-    }];
+    const noteFailure = (err) => {
+      if (err && err.status === 429) state.rateLimited = true;
+      if (err && /timeout/i.test(String(err.message || err))) state.sawTimeout = true;
+    };
+    const ask = async (server, timeoutMs) => {
+      const payload = await fetchServerSources(server, params, cleanId, timeoutMs);
+      return payload;
+    };
+    const primary = await Promise.all(PRIMARY_SERVERS.map(async (server) => {
+      const remaining = left();
+      if (remaining < MIN_BATCH_MS || state.rateLimited) return null;
+      try {
+        return { server, payload: await ask(server, Math.min(requestTimeoutMs, remaining)) };
+      } catch (err) {
+        noteFailure(err);
+        return null;
+      }
+    }));
+    for (const result of primary) {
+      if (result && result.payload) collect(result.payload, result.server);
+    }
+
+    if (rows.length === 0 && !state.rateLimited && left() >= MIN_BATCH_MS) {
+      await walkFallback(FALLBACK_SERVERS, ask, {
+        requestTimeoutMs,
+        left,
+        hasStreams: () => rows.length > 0,
+        collect,
+        state,
+        noteFailure,
+      });
+    }
+
+    // Every source found in the first successful server batch is returned. A late server
+    // is not allowed to hold up playback, but already-running requests get a short grace.
+    const subtitles = await subtitlesPromise;
+    for (const row of rows) row.subtitles = subtitles;
+    for (const row of rows) {
+      if (row.quality === "Auto") {
+        const remaining = left();
+        if (remaining >= 150) await labelAutoRow(row, Math.min(MASTER_PEEK_MS, remaining));
+      }
+    }
+
+    sortByQuality(rows);
+    if (rows.length) {
+      streamCache.set(key, rows, STREAM_TTL_MS);
+    } else {
+      streamCache.set(key, [], state.sawTimeout ? UNCERTAIN_EMPTY_TTL_MS : EMPTY_TTL_MS);
+    }
+    return rows.map((row) => Object.assign({}, row));
   } catch (e) {
     console.error("[Movy] " + (e && e.message ? e.message : e));
     return [];
   }
 }
-
 module.exports = { getStreams, fetchSubtitles };
