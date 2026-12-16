@@ -23,9 +23,9 @@ Every `/sources` request carries the fields the site sends: `title` (already `en
 
 1. One seed per title (`/seed?mediaId=`), shared by every request; concurrent 401s cause a single re-seed.
 2. Miami + Boise in parallel.
-3. If both are empty: the remaining 11 servers in site order through a **sliding window of 3**. A failure frees its slot at once, so a slow failure (Vegas took 4.8 s live) never holds back a working server. Launching stops at the first server with sources; servers already running get 300 ms to add theirs.
+3. The remaining 11 servers are queried in site order through a **sliding window of 3**. A failure frees its slot at once, so a slow failure (Vegas took 4.8 s live) never holds back a working server. The scan continues after a hit so streams from every responding server can be returned; it stops only when all servers are checked, the time budget is exhausted, or the API rate-limits us.
 4. One attempt per server (the site uses `retry: 0`). A `429` on `/seed` asks no server; a `429` from a server stops the walk. Both are cached for 30 s.
-5. The whole lookup has an 8 s budget (router deadline 9 s); the subtitle search runs in parallel from the start.
+5. The whole lookup has an 18 s budget (router deadline 22 s); the subtitle search runs in parallel from the start. Master-playlist quality checks are also parallelized so multiple returned sources do not serially consume the deadline.
 
 ## Labels
 
