@@ -1,19 +1,19 @@
 {
   "name": "Direct Streams Providers",
-  "version": "1.0.14",
+  "version": "1.0.15",
   "scrapers": [
     {
       "id": "7movies",
       "name": "7Movies",
-      "description": "7movies.ac sources (VidLink upstream) - direct MP4/HLS with subtitles",
-      "version": "1.0.6",
+      "description": "7movies.ac sources (VidLink upstream) - one stream per resolution with subtitles",
+      "version": "1.0.7",
       "author": "Anh Pham",
       "supportedTypes": [
         "movie",
         "tv"
       ],
       "filename": "providers/7movies.js",
-      "enabled": false,
+      "enabled": true,
       "formats": [
         "mp4",
         "m3u8"
@@ -26,21 +26,21 @@
     {
       "id": "movy",
       "name": "Movy",
-      "description": "movy.sx sources (wecollege API, mvm1-decrypted) - direct HLS up to 4K with subtitles",
-      "version": "1.0.4",
+      "description": "movy.sx all regional and dubbed sources with detected HLS quality and subtitles",
+      "version": "1.0.5",
       "author": "Anh Pham",
       "supportedTypes": [
         "movie",
         "tv"
       ],
       "filename": "providers/movy.js",
-      "enabled": false,
+      "enabled": true,
       "formats": [
         "m3u8"
       ],
       "logo": "https://www.google.com/s2/favicons?domain=movy.sx&sz=128",
       "contentLanguage": [
-        "en"
+        "en", "de", "fr", "hi", "es", "ja"
       ]
     },
     {

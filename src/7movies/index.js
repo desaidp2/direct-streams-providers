@@ -388,13 +388,16 @@ async function getStreams(tmdbId, mediaType, season, episode) {
       }
     }
 
-    // Step 5: Sort by quality descending
-    sortByQuality(streams);
-
-    // Cache the result for 10 minutes (a miss for 2)
-    streamCache.set(cacheKey, streams, streams.length ? CACHE_TTL_MS : EMPTY_TTL_MS);
-
-    return streams;
+    // Step 5: Keep one source per resolution, preferring direct quality URLs over playlist variants.
+    const byResolution = new Map();
+    for (const item of streams) {
+      const key = String(item.quality || "Unknown").toUpperCase();
+      if (!byResolution.has(key)) byResolution.set(key, item);
+    }
+    const uniqueStreams = Array.from(byResolution.values());
+    sortByQuality(uniqueStreams);
+    streamCache.set(cacheKey, uniqueStreams, uniqueStreams.length ? CACHE_TTL_MS : EMPTY_TTL_MS);
+    return uniqueStreams;
   } catch (e) {
     console.error("[7Movies] " + (e && e.message ? e.message : e));
     return [];
