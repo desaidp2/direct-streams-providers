@@ -420,7 +420,7 @@ async function getStreams(tmdbId, mediaType, season, episode, opts) {
     if (rows.length) {
       streamCache.set(key, rows, STREAM_TTL_MS);
     } else {
-      streamCache.set(key, [], state.sawTimeout ? UNCERTAIN_EMPTY_TTL_MS : EMPTY_TTL_MS);
+      streamCache.set(key, [], (state.sawTimeout || state.rateLimited) ? UNCERTAIN_EMPTY_TTL_MS : EMPTY_TTL_MS);
     }
     return rows.map((row) => Object.assign({}, row));
   } catch (e) {
