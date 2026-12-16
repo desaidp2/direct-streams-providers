@@ -53,9 +53,9 @@ const FALLBACK_CONCURRENCY = 3;
 const FOUND_GRACE_MS = 300;
 const MASTER_PEEK_MS = 1500;
 // Whole-lookup budget, under the router's 9 s per-provider deadline.
-const LOOKUP_BUDGET_MS = 8000;
-const REQUEST_TIMEOUT_MS = 3500;
-const MIN_BATCH_MS = 300;
+const LOOKUP_BUDGET_MS = 18000;
+const REQUEST_TIMEOUT_MS = 3000;
+const MIN_BATCH_MS = 250;
 const DETAIL_WAIT_MS = 1500;
 
 const { decryptSources } = require("./mvm1-byte-codecs");
@@ -247,35 +247,31 @@ function serverTitle(server) {
 
 // Sliding window of FALLBACK_CONCURRENCY over `servers` in order (see FALLBACK_* above).
 // Results that arrive after the walk finished are ignored.
+// Walk every remaining original-audio server, keeping at most three requests in flight.
+// A working server no longer prevents later servers from contributing additional sources.
 function walkFallback(servers, ask, o) {
   return new Promise((resolve) => {
     let next = 0;
     let active = 0;
     let done = false;
-    let grace = null;
     const finish = () => {
       if (done) return;
       done = true;
-      if (grace) clearTimeout(grace);
       resolve();
     };
-    const stopLaunching = () => o.hasStreams() || o.state.rateLimited;
     const launch = () => {
-      while (!done && !stopLaunching() && active < FALLBACK_CONCURRENCY && next < servers.length) {
+      while (!done && !o.state.rateLimited && active < FALLBACK_CONCURRENCY && next < servers.length) {
         const remaining = o.left();
         if (remaining < MIN_BATCH_MS) {
           o.state.sawTimeout = true;
           break;
         }
-        const srv = servers[next++];
+        const server = servers[next++];
         active++;
-        ask(srv, Math.min(o.requestTimeoutMs, remaining))
+        ask(server, Math.min(o.requestTimeoutMs, remaining))
           .then(
-            (data) => {
-              if (done || !data) return;
-              const had = o.hasStreams();
-              o.collect(data, srv);
-              if (!had && o.hasStreams()) grace = setTimeout(finish, FOUND_GRACE_MS);
+            (payload) => {
+              if (!done && payload) o.collect(payload, server);
             },
             (err) => {
               if (!done) o.noteFailure(err);
@@ -285,11 +281,11 @@ function walkFallback(servers, ask, o) {
             active--;
             if (done) return;
             if (o.state.rateLimited) return finish();
-            if (!o.hasStreams()) launch();
-            if (active === 0) finish();
+            launch();
+            if (active === 0 && (next >= servers.length || o.left() < MIN_BATCH_MS)) finish();
           });
       }
-      if (active === 0) finish();
+      if (active === 0 && (next >= servers.length || o.left() < MIN_BATCH_MS || o.state.rateLimited)) finish();
     };
     launch();
   });
@@ -415,12 +411,10 @@ async function getStreams(tmdbId, mediaType, season, episode, opts) {
     // is not allowed to hold up playback, but already-running requests get a short grace.
     const subtitles = await subtitlesPromise;
     for (const row of rows) row.subtitles = subtitles;
-    for (const row of rows) {
-      if (row.quality === "Auto") {
-        const remaining = left();
-        if (remaining >= 150) await labelAutoRow(row, Math.min(MASTER_PEEK_MS, remaining));
-      }
-    }
+    await Promise.all(rows.filter((row) => row.quality === "Auto").map((row) => {
+      const remaining = left();
+      return remaining >= 150 ? labelAutoRow(row, Math.min(MASTER_PEEK_MS, remaining)) : Promise.resolve();
+    }));
 
     sortByQuality(rows);
     if (rows.length) {
