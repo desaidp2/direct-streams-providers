@@ -1,6 +1,6 @@
 {
   "name": "Direct Streams Providers",
-  "version": "1.0.14",
+  "version": "1.0.15",
   "scrapers": [
     {
       "id": "7movies",
@@ -26,7 +26,7 @@
     {
       "id": "movy",
       "name": "Movy",
-      "description": "movy.sx sources (wecollege API, mvm1-decrypted) - direct HLS up to 4K with subtitles",
+      "description": "movy.sx sources (all original-audio servers) with VidFast player fallback - direct HLS up to 4K with subtitles",
       "version": "1.0.4",
       "author": "Anh Pham",
       "supportedTypes": [
