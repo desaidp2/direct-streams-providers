@@ -166,13 +166,13 @@ function siteParams(type, tmdbId, detail, season, episode) {
   };
 }
 
-async function fetchDetailParams(tmdbId, mediaType) {
+async function fetchDetailParams(tmdbId, mediaType, timeoutMs) {
   try {
     const res = await timeout(
       fetch(SITE + "/" + mediaType + "/" + tmdbId, {
         headers: { "User-Agent": BROWSER_UA },
       }),
-      3000
+      timeoutMs || 3000
     );
     if (!res.ok) return {};
     const html = await res.text();
@@ -334,7 +334,7 @@ async function getStreams(tmdbId, mediaType, season, episode, opts) {
 
     // Movy expects the same title/year/IMDb metadata its own player sends.
     // The detail page is optional: ID-native requests still work without it.
-    const detail = await timeout(fetchDetailParams(cleanId, type), Math.min(DETAIL_WAIT_MS, left()));
+    const detail = await fetchDetailParams(cleanId, type, Math.max(1, Math.min(DETAIL_WAIT_MS, left())));
     if (left() < MIN_BATCH_MS) {
       const subs = await subtitlesPromise;
       return [];
