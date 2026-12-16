@@ -396,7 +396,7 @@ async function getStreams(tmdbId, mediaType, season, episode, opts) {
       if (result && result.payload) collect(result.payload, result.server);
     }
 
-    if (rows.length === 0 && !state.rateLimited && left() >= MIN_BATCH_MS) {
+    if (!state.rateLimited && left() >= MIN_BATCH_MS) {
       await walkFallback(FALLBACK_SERVERS, ask, {
         requestTimeoutMs,
         left,
