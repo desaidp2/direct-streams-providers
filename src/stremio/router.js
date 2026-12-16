@@ -231,9 +231,18 @@ async function resolveStreams(type, rawId, baseUrl) {
 
     // Query all providers in parallel, each bounded by its deadline
     const results = await Promise.all(
-      PROVIDERS.map((p) =>
-        withDeadline(p.getStreams(tmdbId, normType, season, episode), PROVIDER_DEADLINE_MS, p.tag)
-      )
+      PROVIDERS.map(async (p) => {
+        const startedAt = Date.now();
+        const list = await withDeadline(
+          p.getStreams(tmdbId, normType, season, episode),
+          PROVIDER_DEADLINE_MS,
+          p.tag
+        );
+        console.log(
+          `[StremioRouter] ${p.tag}: ${Array.isArray(list) ? list.length : 0} stream(s) in ${Date.now() - startedAt}ms`
+        );
+        return list;
+      })
     );
 
     const streams = [];
