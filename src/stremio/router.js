@@ -221,16 +221,16 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
 /**
  * Handles stream requests for /stream/:type/:id.json
  */
-function handleStreams(type, rawId, baseUrl) {
-  const key = `${type}|${rawId}|${baseUrl}`;
+function handleStreams(type, rawId, baseUrl, provider = "") {
+  const key = `${type}|${rawId}|${baseUrl}|${provider}`;
   const pending = inflightStreams.get(key);
   if (pending) return pending;
-  const work = resolveStreams(type, rawId, baseUrl).finally(() => inflightStreams.delete(key));
+  const work = resolveStreams(type, rawId, baseUrl, provider).finally(() => inflightStreams.delete(key));
   inflightStreams.set(key, work);
   return work;
 }
 
-async function resolveStreams(type, rawId, baseUrl) {
+async function resolveStreams(type, rawId, baseUrl, provider = "") {
   try {
     const normType = type === "series" || type === "tv" ? "tv" : "movie";
     const { season, episode } = parseIdParams(rawId);
@@ -240,9 +240,26 @@ async function resolveStreams(type, rawId, baseUrl) {
       return { streams: [] };
     }
 
-    // Query all providers in parallel, each bounded by its deadline
+    // Optional isolated diagnostics: ?provider=vidfast|vixsrc|vidlink|movy|cinejoy|7movies
+    // The normal Stremio response remains unchanged when no provider is specified.
+    const diagnosticProviders = {
+      movy: { tag: "Movy", getStreams: getMovyStreams },
+      vidfast: { tag: "VidFast", getStreams: getVidFastStreams },
+      vixsrc: { tag: "VixSrc", getStreams: getVixSrcStreams },
+      vidlink: { tag: "VidLink", getStreams: get7MoviesStreams },
+      "7movies": { tag: "7Movies", getStreams: get7MoviesStreams },
+      cinejoy: { tag: "Cinejoy", getStreams: getCinejoyStreams },
+    };
+    const selectedProviders = provider
+      ? (diagnosticProviders[String(provider).toLowerCase()] ? [diagnosticProviders[String(provider).toLowerCase()]] : [])
+      : PROVIDERS;
+    if (provider && !selectedProviders.length) {
+      console.warn(`[StremioRouter] Unknown diagnostic provider: ${provider}`);
+      return { streams: [] };
+    }
+    // Query selected providers in parallel, each bounded by its deadline
     const results = await Promise.all(
-      PROVIDERS.map(async (p) => {
+      selectedProviders.map(async (p) => {
         const startedAt = Date.now();
         const list = await withDeadline(
           p.getStreams(tmdbId, normType, season, episode),
@@ -258,11 +275,11 @@ async function resolveStreams(type, rawId, baseUrl) {
 
     const streams = [];
     const subMemo = new Map();
-    for (let i = 0; i < PROVIDERS.length; i++) {
+    for (let i = 0; i < selectedProviders.length; i++) {
       const list = results[i];
       if (!Array.isArray(list)) continue;
       for (const s of list) {
-        streams.push(toStremioStream(s, PROVIDERS[i].tag, baseUrl, subMemo));
+        streams.push(toStremioStream(s, selectedProviders[i].tag, baseUrl, subMemo));
       }
     }
 
@@ -346,7 +363,7 @@ async function route(path, query = {}, baseUrl = "", requestInfo = {}) {
   if (streamMatch) {
     const type = streamMatch[1];
     const id = streamMatch[2];
-    const result = await handleStreams(type, id, baseUrl);
+    const result = await handleStreams(type, id, baseUrl, query.provider || "");
     return {
       status: 200,
       headers: CORS_HEADERS,
