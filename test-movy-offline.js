@@ -120,7 +120,7 @@ async function run() {
   assert.deepStrictEqual(served().slice(0, 2).sort(), ["boise", "miami"]);
   for (const later of ["oakland", "seattle", "phoenix", "atlanta", "portland", "austin", "dallas"]) assert(served().includes(later), later + " must still be checked for additional sources");
   for (const d of DUBBED) assert(!served().includes(d), d + " (dubbed) must never be asked");
-  console.log("✓ Reno 900p found (Auto master, one 1600x900 variant): sliding window stops once Reno has sources");
+  console.log("✓ Reno 900p found (Auto master, one 1600x900 variant): later servers are still checked");
 
   // 3. Sliding window: site order, at most 3 in flight, a slow failure does not block the next server.
   resetWorld();
