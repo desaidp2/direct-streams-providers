@@ -7,6 +7,7 @@
  */
 "use strict";
 
+const { parseMasterPlaylist } = require("../shared/hls-master-playlist-parser");
 const DEFAULT_ORIGIN = process.env.VIXSRC_ORIGIN || "https://vixsrc.to";
 const DOMAIN_CONFIG_URL = "https://raw.githubusercontent.com/realbestia1/domains/refs/heads/main/domains.json";
 let cachedOrigin = process.env.VIXSRC_ORIGIN || "";
@@ -91,10 +92,10 @@ async function getStreams(tmdbId, type, season, episode) {
   try {
     const origin = await getOrigin();
     const targetUrl = isTv
-      ? \`\${origin}/tv/\${id}/\${s}/\${e}/\`
-      : \`\${origin}/movie/\${id}/\`;
+      ? origin + "/tv/" + id + "/" + s + "/" + e + "/"
+      : origin + "/movie/" + id + "/";
     const page = await requestPage(targetUrl, origin + "/");
-    if (!page.ok) throw new Error(\`VixSrc page HTTP \${page.status}\`);
+    if (!page.ok) throw new Error("VixSrc page HTTP " + page.status);
     const player = extractPlayerData(page.body);
     if (!player) throw new Error("VixSrc player token was not found");
 
@@ -105,8 +106,9 @@ async function getStreams(tmdbId, type, season, episode) {
       "https://" + configuredDomain
     );
     const separator = serverUrl.includes("?") ? "&" : "?";
-    // VixSrc currently exposes one player endpoint; this parameter commonly caps it at 1080p.
-    const streamUrl = \`\${serverUrl}\${separator}token=\${encodeURIComponent(player.token)}&expires=\${encodeURIComponent(player.expires)}&h=1\`;
+    // VixSrc currently exposes one player endpoint; h=1 commonly caps it at 1080p.
+    const streamUrl = serverUrl + separator + "token=" + encodeURIComponent(player.token) +
+      "&expires=" + encodeURIComponent(player.expires) + "&h=1";
     if (!/^https?:\/\//i.test(streamUrl)) throw new Error("VixSrc returned an invalid stream URL");
 
     const headers = {
@@ -114,17 +116,52 @@ async function getStreams(tmdbId, type, season, episode) {
       "Referer": targetUrl,
       "Origin": origin,
     };
-    return [{
+    const title = isTv ? "S" + String(s).padStart(2, "0") + "E" + String(e).padStart(2, "0") : "Movie";
+    let variants = [];
+    const playlistController = new AbortController();
+    const playlistTimer = setTimeout(() => playlistController.abort(), Math.min(TIMEOUT_MS, 6000));
+    try {
+      const playlist = await fetch(streamUrl, {
+        signal: playlistController.signal,
+        headers: Object.assign({}, headers, { Accept: "application/vnd.apple.mpegurl,*/*" }),
+      });
+      if (playlist.ok) variants = parseMasterPlaylist(await playlist.text(), streamUrl);
+    } catch (_) {
+      // Keep the master URL as Auto if the CDN will not let the server inspect it.
+    } finally {
+      clearTimeout(playlistTimer);
+    }
+
+    const rows = [];
+    const seen = new Set();
+    for (const variant of variants) {
+      if (!variant || !variant.url || seen.has(variant.url)) continue;
+      seen.add(variant.url);
+      const height = Number(variant.height) || 0;
+      const quality = height >= 2160 ? "4K" : height ? height + "p" : "Auto";
+      rows.push({
+        name: "VixSrc - " + quality,
+        title: title + " - " + quality,
+        url: variant.url,
+        quality: quality,
+        headers: headers,
+        behaviorHints: { notWebReady: true, proxyHeaders: { request: headers } },
+        subtitles: [],
+      });
+    }
+    if (!rows.length) rows.push({
       name: "VixSrc - HLS",
-      title: isTv ? \`S\${String(s).padStart(2, "0")}E\${String(e).padStart(2, "0")} - Auto\` : "Movie - Auto",
+      title: title + " - Auto",
       url: streamUrl,
       quality: "Auto",
-      headers,
+      headers: headers,
       behaviorHints: { notWebReady: true, proxyHeaders: { request: headers } },
       subtitles: [],
-    }];
+    });
+    console.log("[VixSrc] resolved " + rows.length + " HLS rendition(s) from its player endpoint");
+    return rows;
   } catch (err) {
-    console.warn("[VixSrc] No stream for " + (isTv ? "tv" : "movie") + ":" + id + ": " + (err?.message || err));
+    console.warn("[VixSrc] No stream for " + (isTv ? "tv" : "movie") + ":" + id + ": " + (err && err.message || err));
     return [];
   }
 }
