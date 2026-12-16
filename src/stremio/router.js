@@ -441,4 +441,5 @@ module.exports = {
   route,
   handleStreams,
   handleSubtitles,
+  getMovyWithVidFastFallback,
 };
