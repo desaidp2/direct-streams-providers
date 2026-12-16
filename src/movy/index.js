@@ -299,14 +299,14 @@ async function labelAutoRow(row, timeoutMs) {
     const variants = parseMasterPlaylist(await res.text(), row.url).filter((v) => v.height);
     if (!variants.length) return;
     const top = qualityLabel(String(Math.max.apply(null, variants.map((v) => v.height))));
-    const prefix = row.title.replace(/ - (?:Auto(?: \\(.*\\))?|Unknown(?: \\(.*\\))?) HLS$/, "");
+    const prefix = row.title.replace(/ - (?:Auto(?: \(.*\))?|Unknown(?: \(.*\))?) HLS$/, "");
     if (variants.length === 1) {
       row.quality = top;
-      row.name = row.name.replace(/ - (?:Auto|Unknown(?: \\(.*\\))?)$/, " - " + top);
+      row.name = row.name.replace(/ - (?:Auto|Unknown(?: \(.*\))?)$/, " - " + top);
       row.title = prefix + " - " + top + " HLS";
     } else {
       row.quality = "Auto";
-      row.name = row.name.replace(/ - (?:Auto|Unknown(?: \\(.*\\))?)$/, " - Auto (up to " + top + ")");
+      row.name = row.name.replace(/ - (?:Auto|Unknown(?: \(.*\))?)$/, " - Auto (up to " + top + ")");
       row.title = prefix + " - Auto (up to " + top + ") HLS";
     }
   } catch (_) {
