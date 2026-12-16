@@ -229,7 +229,7 @@ async function getServers() {
   return servers.filter((s) => s?.name && s.status === "ok");
 }
 
-async function resolve(input) {
+async function resolveAll(input) {
   const target = parseTarget(input);
   log("Target:", target);
 
@@ -237,14 +237,8 @@ async function resolve(input) {
   const with4k = servers.filter((s) => s["4k"] === true);
   const nebula = servers.filter((s) => s.name === "Nebula");
   const others = servers.filter((s) => !s["4k"] && s.name !== "Nebula");
-  // Il 4K si prova per primo, ma senza restringere la lista: se nessun server
-  // 4K ha una playlist valida si scende a Nebula/1080p. La qualita' finale la
-  // sceglie il DUAL manifest (_pick_video), che degrada alla variante migliore.
   const candidateServers = [...with4k, ...nebula, ...others];
-
-  if (candidateServers.length === 0) {
-    throw new Error("No active Cinejoy server found");
-  }
+  if (candidateServers.length === 0) throw new Error("No active Cinejoy server found");
 
   const isMovie = target.type === "movie";
   const requestPath = isMovie ? "movie" : "series";
@@ -252,94 +246,95 @@ async function resolve(input) {
     ? { tmdb: target.tmdbId }
     : { tmdb: target.tmdbId, season: String(target.season || 1), episode: String(target.episode || 1) };
 
-  let lastError = null;
-  for (const server of candidateServers) {
+  const resolveServer = async (server) => {
     try {
       log("Trying server:", server.name);
-      const data = await encryptedRequest(`/${server.name}/${requestPath}`, requestPayload);
+      const data = await encryptedRequest("/" + server.name + "/" + requestPath, requestPayload);
       const entries = Array.isArray(data?.stream) ? data.stream : [];
-      const primaryEntry = entries.find((e) => e?.playlist) || entries[0];
-      const playlistUrl = primaryEntry?.playlist;
-      // Same rule as the addon: some servers (e.g. Comet) hand out a raw .mkv
-      // that is not HLS and is refused by the CDN, so only an m3u8 counts.
-      if (!/^https?:\/\/[^\s]+\.m3u8(?:[?#].*)?$/i.test(String(playlistUrl || "").trim())) {
-        log(`Server ${server.name} returned no HLS playlist, skipping...`);
-        continue;
+      const primaryEntry = entries.find((entry) => entry?.playlist) || entries[0];
+      const playlistUrl = String(primaryEntry?.playlist || "").trim();
+      if (!/^https?:\/\/[^\s]+\.m3u8(?:[?#].*)?$/i.test(playlistUrl)) {
+        log("Server " + server.name + " returned no HLS playlist, skipping...");
+        return null;
       }
 
       const strictHost = playlistUrl.includes("cheaptruckrepairs.cc");
       const check = await fetchImpl(playlistUrl, fetchOptions({
-        headers: { "User-Agent": UA, Referer: `${BASE_URL}/`, Origin: BASE_URL },
+        headers: { "User-Agent": UA, Referer: BASE_URL + "/", Origin: BASE_URL },
         signal: AbortSignal.timeout(3000),
       })).catch(() => null);
-      // Any host: a master answering 404/410 is a removed file, try the next
-      // server. A timeout only disqualifies the host known to need the probe.
       if (check ? [404, 410].includes(check.status) || (strictHost && !check.ok) : strictHost) {
-        log(`Server ${server.name} playlist unreachable (${check?.status}), skipping...`);
-        lastError = new Error(`Cinejoy: ${server.name} playlist HTTP ${check?.status || "timeout"}`);
-        continue;
+        log("Server " + server.name + " playlist unreachable (" + (check?.status || "timeout") + "), skipping...");
+        return null;
       }
-      if (strictHost) {
-        const text = await check.text();
-        const allSubs = [...text.matchAll(/https?:\/\/[^\s"']+/g)].map(m => m[0]);
-        const videoSub = allSubs.find(u => u.includes("/video/")) || allSubs[0];
+
+      if (strictHost && check) {
+        const playlistText = await check.text();
+        const allSubs = [...playlistText.matchAll(/https?:\/\/[^\s"']+/g)].map((match) => match[0]);
+        const videoSub = allSubs.find((url) => url.includes("/video/")) || allSubs[0];
         if (videoSub) {
           const subRes = await fetchImpl(videoSub, fetchOptions({
-            headers: { "User-Agent": UA, Referer: `${BASE_URL}/`, Origin: BASE_URL },
+            headers: { "User-Agent": UA, Referer: BASE_URL + "/", Origin: BASE_URL },
             signal: AbortSignal.timeout(3000),
           })).catch(() => null);
           if (!subRes || !subRes.ok) {
-            log(`Server ${server.name} sub-manifest unreachable (${subRes?.status}), skipping...`);
-            continue;
+            log("Server " + server.name + " sub-manifest unreachable (" + (subRes?.status || "timeout") + "), skipping...");
+            return null;
           }
           const subText = await subRes.text();
-          const segMatches = [...subText.matchAll(/https?:\/\/[^\s"']+\.html/g)]
-            .map(m => m[0])
-            .filter(u => !u.includes("init"));
-          if (segMatches.length > 0) {
-            const testIndices = [
-              0,
-              Math.min(5, segMatches.length - 1),
-              Math.floor(segMatches.length / 2),
-            ].filter((idx, pos, arr) => arr.indexOf(idx) === pos && idx < segMatches.length);
-            const segChecks = await Promise.all(
-              testIndices.map(i =>
-                fetchImpl(segMatches[i], fetchOptions({
-                  method: "HEAD",
-                  headers: { "User-Agent": UA, Referer: `${BASE_URL}/`, Origin: BASE_URL },
-                  signal: AbortSignal.timeout(2000),
-                })).catch(() => null)
-              )
-            );
-            if (segChecks.some(r => !r || !r.ok)) {
-              log(`Server ${server.name} segment probe failed, skipping...`);
-              continue;
+          const segments = [...subText.matchAll(/https?:\/\/[^\s"']+\.html/g)]
+            .map((match) => match[0])
+            .filter((url) => !url.includes("init"));
+          if (segments.length) {
+            const indices = [0, Math.min(5, segments.length - 1), Math.floor(segments.length / 2)]
+              .filter((index, pos, all) => all.indexOf(index) === pos && index < segments.length);
+            const checks = await Promise.all(indices.map((index) =>
+              fetchImpl(segments[index], fetchOptions({
+                method: "HEAD",
+                headers: { "User-Agent": UA, Referer: BASE_URL + "/", Origin: BASE_URL },
+                signal: AbortSignal.timeout(2000),
+              })).catch(() => null)
+            ));
+            if (checks.some((response) => !response || !response.ok)) {
+              log("Server " + server.name + " segment probe failed, skipping...");
+              return null;
             }
           }
         }
       }
 
-      log("Selected working server:", server.name);
+      log("Usable server:", server.name);
       return {
         url: playlistUrl,
-        headers: {
-          "User-Agent": UA,
-          Referer: `${BASE_URL}/`,
-          Origin: BASE_URL,
-        },
+        headers: { "User-Agent": UA, Referer: BASE_URL + "/", Origin: BASE_URL },
         server: server.name,
         target,
         subtitles: sanitizeSubtitles(primaryEntry),
       };
     } catch (err) {
-      log(`Server ${server.name} error:`, err.message);
-      lastError = err;
+      log("Server " + server.name + " error:", err.message);
+      return null;
+    }
+  };
+
+  // Query every active server, but in small batches so the encrypted gateway and media
+  // hosts are not flooded. Unlike the old first-success return, retain all usable servers.
+  const resolved = [];
+  const seen = new Set();
+  const concurrency = 3;
+  for (let offset = 0; offset < candidateServers.length; offset += concurrency) {
+    const batch = candidateServers.slice(offset, offset + concurrency);
+    const results = await Promise.all(batch.map(resolveServer));
+    for (const result of results) {
+      if (result && !seen.has(result.url)) {
+        seen.add(result.url);
+        resolved.push(result);
+      }
     }
   }
-
-  throw lastError || new Error("All Cinejoy servers failed to return a valid stream");
+  if (!resolved.length) throw new Error("All Cinejoy servers failed to return a valid stream");
+  return resolved;
 }
-
 
 async function getStreams(tmdbId, mediaType, season, episode) {
   try {
@@ -350,25 +345,27 @@ async function getStreams(tmdbId, mediaType, season, episode) {
       season: season || 1,
       episode: episode || 1,
     });
-    const result = await resolve(target);
+    const results = await resolveAll(target);
     const episodeLabel = mediaType === "tv"
       ? "S" + String(season || 1).padStart(2, "0") + "E" + String(episode || 1).padStart(2, "0")
       : "Movie";
-    const headers = result.headers || {};
-    return [{
-      name: "Cinejoy " + (result.server || "Direct"),
-      title: episodeLabel + " - Auto HLS",
-      url: result.url,
-      quality: "Auto",
-      headers,
-      behaviorHints: { notWebReady: true, proxyHeaders: { request: headers } },
-      subtitles: (result.subtitles || []).map((sub) => ({
-        url: sub.url,
-        language: sub.language || "und",
-        name: sub.display || sub.language || "Subtitle",
+    return results.map((result) => {
+      const headers = result.headers || {};
+      return {
+        name: "Cinejoy " + (result.server || "Direct"),
+        title: episodeLabel + " - Auto HLS",
+        url: result.url,
+        quality: "Auto",
         headers,
-      })),
-    }];
+        behaviorHints: { notWebReady: true, proxyHeaders: { request: headers } },
+        subtitles: (result.subtitles || []).map((sub) => ({
+          url: sub.url,
+          language: sub.language || "und",
+          name: sub.display || sub.language || "Subtitle",
+          headers,
+        })),
+      };
+    });
   } catch (err) {
     console.error("[Cinejoy] " + (err && err.message ? err.message : err));
     return [];
