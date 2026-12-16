@@ -119,7 +119,7 @@ const envDeadline =
   typeof process !== "undefined" && process.env ? parseInt(process.env.PROVIDER_DEADLINE_MS || "", 10) : NaN;
 // Movy gets its normal all-server lookup first; VidFast player resolution is only attempted
 // when Movy returns no streams, so allow time for both bounded stages.
-const PROVIDER_DEADLINE_MS = envDeadline > 0 ? envDeadline : 47000;
+const PROVIDER_DEADLINE_MS = envDeadline > 0 ? envDeadline : 56000;
 
 // Identical concurrent stream requests (players often fire the same one 2-3 times while the
 // sheet opens) share one resolution: k duplicates cost 1 x P provider calls, not k x P.
