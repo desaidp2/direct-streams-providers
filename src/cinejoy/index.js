@@ -23,6 +23,8 @@ function describeError(error) {
 const API_URL = "https://api.wing.st";
 const WASM_URL = `${API_URL}/crush.wasm`;
 const BASE_URL = "https://cinejoy.pk";
+
+const { parseMasterPlaylist } = require("../shared/hls-master-playlist-parser");
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
 const fetchImpl = globalThis.fetch;
@@ -268,8 +270,12 @@ async function resolveAll(input) {
         return null;
       }
 
+      const playlistText = check && check.ok ? await check.text() : "";
+      const variants = playlistText
+        ? parseMasterPlaylist(playlistText, playlistUrl).filter((variant) => variant.url && variant.height)
+        : [];
+
       if (strictHost && check) {
-        const playlistText = await check.text();
         const allSubs = [...playlistText.matchAll(/https?:\/\/[^\s"']+/g)].map((match) => match[0]);
         const videoSub = allSubs.find((url) => url.includes("/video/")) || allSubs[0];
         if (videoSub) {
@@ -309,6 +315,7 @@ async function resolveAll(input) {
         headers: { "User-Agent": UA, Referer: BASE_URL + "/", Origin: BASE_URL },
         server: server.name,
         target,
+        variants,
         subtitles: sanitizeSubtitles(primaryEntry),
       };
     } catch (err) {
@@ -336,6 +343,13 @@ async function resolveAll(input) {
   return resolved;
 }
 
+function qualityLabel(height) {
+  const value = Number(height);
+  if (!Number.isFinite(value) || value <= 0) return "Unknown";
+  if (value >= 2160) return "4K";
+  return Math.round(value) + "p";
+}
+
 async function getStreams(tmdbId, mediaType, season, episode) {
   try {
     if (!tmdbId) return [];
@@ -349,22 +363,52 @@ async function getStreams(tmdbId, mediaType, season, episode) {
     const episodeLabel = mediaType === "tv"
       ? "S" + String(season || 1).padStart(2, "0") + "E" + String(episode || 1).padStart(2, "0")
       : "Movie";
-    return results.map((result) => {
+    return results.flatMap((result) => {
       const headers = result.headers || {};
-      return {
-        name: "Cinejoy " + (result.server || "Direct"),
-        title: episodeLabel + " - Auto HLS",
-        url: result.url,
-        quality: "Auto",
+      const subtitles = (result.subtitles || []).map((sub) => ({
+        url: sub.url,
+        language: sub.language || "und",
+        name: sub.display || sub.language || "Subtitle",
+        headers,
+      }));
+      const serverName = "Cinejoy " + (result.server || "Direct");
+      const base = {
         headers,
         behaviorHints: { notWebReady: true, proxyHeaders: { request: headers } },
-        subtitles: (result.subtitles || []).map((sub) => ({
-          url: sub.url,
-          language: sub.language || "und",
-          name: sub.display || sub.language || "Subtitle",
-          headers,
-        })),
+        subtitles,
       };
+      const variants = Array.isArray(result.variants) ? result.variants : [];
+      if (!variants.length) {
+        return [{
+          ...base,
+          name: serverName + " - Auto",
+          title: episodeLabel + " - Auto HLS",
+          url: result.url,
+          quality: "Auto",
+        }];
+      }
+
+      const sorted = variants.slice().sort((a, b) => b.height - a.height);
+      const topQuality = qualityLabel(sorted[0].height);
+      return [
+        {
+          ...base,
+          name: serverName + " - Auto (up to " + topQuality + ")",
+          title: episodeLabel + " - Auto (up to " + topQuality + ") HLS",
+          url: result.url,
+          quality: "Auto",
+        },
+        ...sorted.map((variant) => {
+          const quality = qualityLabel(variant.height);
+          return {
+            ...base,
+            name: serverName + " - " + quality,
+            title: episodeLabel + " - " + quality + " HLS",
+            url: variant.url,
+            quality,
+          };
+        }),
+      ];
     });
   } catch (err) {
     console.error("[Cinejoy] " + (err && err.message ? err.message : err));
@@ -372,4 +416,4 @@ async function getStreams(tmdbId, mediaType, season, episode) {
   }
 }
 
-module.exports = { getStreams };
+module.exports = { getStreams, qualityLabel };
