@@ -14,7 +14,7 @@ const { parseMasterPlaylist } = require("../shared/hls-master-playlist-parser");
 
 const RUNNER = path.join(__dirname, "../../scripts/vidfast_runner.mjs");
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36";
-const TIMEOUT_MS = Math.max(5000, Number(process.env.VIDFAST_RUNNER_TIMEOUT_MS || 24000));
+const TIMEOUT_MS = Math.max(5000, Number(process.env.VIDFAST_RUNNER_TIMEOUT_MS || 35000));
 
 function buildPageUrl(tmdbId, type, season, episode) {
   const id = String(tmdbId || "").trim();
