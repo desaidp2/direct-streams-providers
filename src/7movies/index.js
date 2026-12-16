@@ -252,8 +252,8 @@ async function getStreams(tmdbId, mediaType, season, episode) {
 
     // Step 2: Query upstream VidLink JSON API
     const apiUrl = normType === "tv"
-      ? `${VIDLINK_API}/tv/${encHash}/${s}/${ep}`
-      : `${VIDLINK_API}/movie/${encHash}`;
+      ? `${VIDLINK_API}/tv/${encHash}/${s}/${ep}?multiLang=1`
+      : `${VIDLINK_API}/movie/${encHash}?multiLang=1`;
 
     let data;
     try {
