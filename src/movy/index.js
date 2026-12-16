@@ -44,8 +44,8 @@ const ORIGINAL_AUDIO_SERVERS = [
 ];
 // Miami + Boise first (the site marks them "May have 4K"), then the rest through a sliding window of
 // 3: a server that fails frees its slot for the next one at once, so a slow failure (Vegas took
-// 4.8 s live) no longer holds back a working server (Reno). Launching stops at the first server with
-// sources. Every listed server is checked, with at most three requests in flight.
+// 4.8 s live) no longer holds back a working server (Reno). Every listed server is checked, with
+// at most three requests in flight, so each region can contribute additional sources.
 // Worst case 19 endpoints (13 original + 6 dubbed/anime), one attempt each (site: retry 0).
 const PRIMARY_SERVERS = ORIGINAL_AUDIO_SERVERS.slice(0, 2);
 const FALLBACK_SERVERS = ORIGINAL_AUDIO_SERVERS.slice(2);
