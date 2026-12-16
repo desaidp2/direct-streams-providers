@@ -16,6 +16,7 @@ const { resolveTmdbId } = require("./id-resolver");
 const { toIso6392 } = require("./languages");
 const { getStreams: get7MoviesStreams } = require("../7movies/index");
 const { getStreams: getMovyStreams, fetchSubtitles: fetchMovySubtitles } = require("../movy/index");
+const { getStreams: getVidFastStreams } = require("../vidfast/index");
 const { getStreams: getCinejoyStreams } = require("../cinejoy/index");
 const { getStreams: getFlyStreamStreams } = require("../flystream/index");
 const { getStreams: getVixSrcStreams } = require("../vixsrc/index");
@@ -82,9 +83,9 @@ function injectCompanionUrl(code, url) {
 
 const MANIFEST = {
   id: "community.directstreamsproviders",
-  version: "1.0.16",
+  version: "1.0.17",
   name: "Direct Streams Providers",
-  description: "Direct streams from Cinejoy, 7Movies, Movy, VixSrc and FlyStream (No Debrid Needed)",
+  description: "Direct streams from Cinejoy, 7Movies, Movy, VidFast and VixSrc (No Debrid Needed)",
   resources: ["stream", "subtitles"],
   types: ["movie", "series"],
   idPrefixes: ["tt", "tmdb:"],
@@ -96,8 +97,15 @@ const MANIFEST = {
 };
 
 // Output order: Movy first (often up to 4K), then 7Movies MP4s, then FlyStream.
+async function getMovyWithVidFastFallback(id, type, season, episode) {
+  const movyStreams = await getMovyStreams(id, type, season, episode);
+  if (Array.isArray(movyStreams) && movyStreams.length) return movyStreams;
+  console.warn("[Movy] no usable streams; trying VidFast player fallback");
+  return getVidFastStreams(id, type, season, episode);
+}
+
 const PROVIDERS = [
-  { tag: "Movy", getStreams: getMovyStreams },
+  { tag: "Movy", getStreams: getMovyWithVidFastFallback },
   { tag: "Cinejoy", getStreams: getCinejoyStreams },
   { tag: "7Movies", getStreams: get7MoviesStreams },
   // splitVariants: one row per HLS quality + Auto (variant URLs resolved against baseUrl below)
@@ -109,8 +117,9 @@ const PROVIDERS = [
 // holding it open. Response time is bounded by max(deadline), not by the slowest upstream.
 const envDeadline =
   typeof process !== "undefined" && process.env ? parseInt(process.env.PROVIDER_DEADLINE_MS || "", 10) : NaN;
-// Cinejoy may need several upstream server checks; 9s dropped it before fallback finished.
-const PROVIDER_DEADLINE_MS = envDeadline > 0 ? envDeadline : 22000;
+// Movy gets its normal all-server lookup first; VidFast player resolution is only attempted
+// when Movy returns no streams, so allow time for both bounded stages.
+const PROVIDER_DEADLINE_MS = envDeadline > 0 ? envDeadline : 47000;
 
 // Identical concurrent stream requests (players often fire the same one 2-3 times while the
 // sheet opens) share one resolution: k duplicates cost 1 x P provider calls, not k x P.
