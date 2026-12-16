@@ -8,7 +8,7 @@ const path = require("path");
 
 process.env.PROVIDER_DEADLINE_MS = "300";
 
-const calls = { movy: 0, seven: 0, fly: 0 };
+const calls = { movy: 0, seven: 0, fly: 0, vixsrc: 0 };
 const subs = [
   { url: "https://s/en", language: "English" },
   { url: "https://s/vi", language: "vi" },
@@ -40,6 +40,8 @@ function stub(rel, exportsObj) {
 stub("src/movy/index.js", { getStreams: fast("movy", 3), fetchSubtitles: async () => subs });
 stub("src/7movies/index.js", { getStreams: fast("seven", 2) });
 stub("src/flystream/index.js", { getStreams: fly });
+stub("src/cinejoy/index.js", { getStreams: async () => [] });
+stub("src/vixsrc/index.js", { getStreams: fast("vixsrc", 1) });
 
 const { route, handleStreams } = require("./src/stremio/router");
 
@@ -50,7 +52,7 @@ async function run() {
   let t0 = Date.now();
   let r = await handleStreams("movie", "tmdb:1", "http://h");
   const took = Date.now() - t0;
-  assert.strictEqual(r.streams.length, 5, "movy 3 + 7movies 2, flystream skipped");
+  assert.strictEqual(r.streams.length, 6, "movy 3 + 7movies 2 + vixsrc 1, flystream skipped");
   assert(took >= 280 && took < 700, `response must be bounded by the deadline, took ${took} ms`);
   assert(r.streams[0].name.includes("movy0") && r.streams[3].name.includes("seven0"), "provider order kept");
   console.log(`✓ hanging provider dropped at the deadline (${took} ms)`);
@@ -58,7 +60,7 @@ async function run() {
   // 2. A throwing provider is ignored
   flyMode = "throw";
   r = await handleStreams("movie", "tmdb:2", "http://h");
-  assert.strictEqual(r.streams.length, 5);
+  assert.strictEqual(r.streams.length, 6);
   console.log("✓ throwing provider ignored");
 
   // 3. Identical concurrent requests share one resolution
@@ -68,7 +70,8 @@ async function run() {
   assert.strictEqual(calls.movy - before.movy, 1);
   assert.strictEqual(calls.seven - before.seven, 1);
   assert.strictEqual(calls.fly - before.fly, 1);
-  assert(all.every((x) => x.streams.length === 6));
+  assert.strictEqual(calls.vixsrc - before.vixsrc, 1);
+  assert(all.every((x) => x.streams.length === 7));
   await handleStreams("movie", "tmdb:3", "http://h");
   assert.strictEqual(calls.movy - before.movy, 2, "dedup only spans in-flight requests");
   console.log("✓ 4 concurrent identical requests -> 1 call per provider");
