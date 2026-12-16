@@ -45,15 +45,15 @@ const ORIGINAL_AUDIO_SERVERS = [
 // Miami + Boise first (the site marks them "May have 4K"), then the rest through a sliding window of
 // 3: a server that fails frees its slot for the next one at once, so a slow failure (Vegas took
 // 4.8 s live) no longer holds back a working server (Reno). Launching stops at the first server with
-// sources; servers already running get a short grace to add theirs. Worst case 13 requests, one
-// attempt each (site: retry 0).
+// sources. Every listed server is checked, with at most three requests in flight.
+// Worst case 19 endpoints (13 original + 6 dubbed/anime), one attempt each (site: retry 0).
 const PRIMARY_SERVERS = ORIGINAL_AUDIO_SERVERS.slice(0, 2);
 const FALLBACK_SERVERS = ORIGINAL_AUDIO_SERVERS.slice(2);
 const DUBBED_SERVERS = ["munich", "berlin", "paris", "cancun", "anikoto"];
 const FALLBACK_CONCURRENCY = 3;
 const FOUND_GRACE_MS = 300;
 const MASTER_PEEK_MS = 1500;
-// Whole-lookup budget, under the router's 9 s per-provider deadline.
+// Whole-lookup budget; the Stremio router gives Movy a matching 30 s deadline.
 const LOOKUP_BUDGET_MS = 28000;
 const REQUEST_TIMEOUT_MS = 3000;
 const MIN_BATCH_MS = 250;
