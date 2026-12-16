@@ -82,7 +82,7 @@ function injectCompanionUrl(code, url) {
 
 const MANIFEST = {
   id: "community.directstreamsproviders",
-  version: "1.0.15",
+  version: "1.0.16",
   name: "Direct Streams Providers",
   description: "Direct streams from Cinejoy, 7Movies, Movy, VixSrc and FlyStream (No Debrid Needed)",
   resources: ["stream", "subtitles"],
