@@ -16,4 +16,28 @@ assert.deepStrictEqual(player, {
 });
 assert.strictEqual(extractPlayerData("<html>no player</html>"), null);
 
-console.log("✓ VidFast URL builder and VixSrc player parser offline tests passed");
+const path = require("path");
+let movyCalls = 0;
+let vidfastCalls = 0;
+function stub(rel, exportsObj) {
+  const file = require.resolve(path.join(__dirname, rel));
+  require.cache[file] = { id: file, filename: file, loaded: true, exports: exportsObj };
+}
+stub("src/movy/index.js", {
+  getStreams: async () => { movyCalls++; return []; },
+  fetchSubtitles: async () => [],
+});
+stub("src/vidfast/index.js", {
+  getStreams: async () => { vidfastCalls++; return [{ name: "VidFast fallback" }]; },
+});
+const { getMovyWithVidFastFallback } = require("./src/stremio/router");
+(async () => {
+  const fallback = await getMovyWithVidFastFallback("969681", "movie", null, null);
+  assert.strictEqual(movyCalls, 1);
+  assert.strictEqual(vidfastCalls, 1);
+  assert.strictEqual(fallback[0].name, "VidFast fallback");
+  console.log("✓ VidFast URL builder, VixSrc parser and Movy fallback offline tests passed");
+})().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
