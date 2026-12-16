@@ -299,12 +299,14 @@ async function labelAutoRow(row, timeoutMs) {
     const variants = parseMasterPlaylist(await res.text(), row.url).filter((v) => v.height);
     if (!variants.length) return;
     const top = qualityLabel(String(Math.max.apply(null, variants.map((v) => v.height))));
-    const prefix = row.title.replace(/ - Auto( \(.*\))? HLS$/, "");
+    const prefix = row.title.replace(/ - (?:Auto(?: \(.*\))?|Unknown(?: \(.*\))?) HLS$/, "");
     if (variants.length === 1) {
       row.quality = top;
-      row.name = row.name.replace(/ - Auto$/, " - " + top);
+      row.name = row.name.replace(/ - (?:Auto|Unknown(?: \(.*\))?)$/, " - " + top);
       row.title = prefix + " - " + top + " HLS";
     } else {
+      row.quality = "Auto";
+      row.name = row.name.replace(/ - (?:Auto|Unknown(?: \(.*\))?)$/, " - Auto (up to " + top + ")");
       row.title = prefix + " - Auto (up to " + top + ") HLS";
     }
   } catch (_) {
@@ -427,7 +429,7 @@ async function getStreams(tmdbId, mediaType, season, episode, opts) {
     // is not allowed to hold up playback, but already-running requests get a short grace.
     const subtitles = await subtitlesPromise;
     for (const row of rows) row.subtitles = subtitles;
-    await Promise.all(rows.filter((row) => row.quality === "Auto").map((row) => {
+    await Promise.all(rows.filter((row) => row.quality === "Auto" || row.quality === "Unknown").map((row) => {
       const remaining = left();
       return remaining >= 150 ? labelAutoRow(row, Math.min(MASTER_PEEK_MS, remaining)) : Promise.resolve();
     }));
