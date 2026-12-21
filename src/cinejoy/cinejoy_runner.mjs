@@ -357,14 +357,18 @@ async function resolve() {
 
   const servers = await getServers();
   const normalizedName = (server) => String(server?.name || "").toLowerCase();
-  const light = servers.filter((server) => normalizedName(server) === "light");
-  const nebula = servers.filter((server) => normalizedName(server) === "nebula");
-  const preferred = [...light, ...nebula];
-  const others = servers.filter((server) => !["light", "nebula"].includes(normalizedName(server)));
-  // Always try Light first (4K-capable), then Nebula, for both movies and
-  // episodes. Keep every other server as a fallback if either preferred
-  // backend has no source for this title.
-  const candidateServers = [...new Map([...preferred, ...others].map((server) => [normalizedName(server), server])).values()];
+  const uniqueServers = [...new Map(servers.map((server) => [normalizedName(server), server])).values()];
+  // Try every server marked 4K-capable first. Light is first among them because
+  // it has previously returned a verified 2160p master. Keep the remaining
+  // backends as fallbacks, without mislabelling them as 4K.
+  const candidateServers = uniqueServers.sort((a, b) => {
+    const a4k = a?.["4k"] === true ? 1 : 0;
+    const b4k = b?.["4k"] === true ? 1 : 0;
+    if (a4k !== b4k) return b4k - a4k;
+    if (normalizedName(a) === "light") return -1;
+    if (normalizedName(b) === "light") return 1;
+    return CINEJOY_SERVERS.indexOf(normalizedName(a)) - CINEJOY_SERVERS.indexOf(normalizedName(b));
+  });
 
   if (candidateServers.length === 0) {
     throw new Error("No active Cinejoy server found");
@@ -377,7 +381,22 @@ async function resolve() {
     : { tmdb: target.tmdbId, season: String(target.season || 1), episode: String(target.episode || 1) };
 
   let lastError = null;
-  const results = await Promise.all(candidateServers.map(async (server) => {
+  // Avoid flooding Cinejoy's legacy encryption helper. Concurrent requests to
+  // all five servers caused Light's helper call to time out; cap fan-out at 2.
+  async function mapWithConcurrency(items, concurrency, mapper) {
+    const output = new Array(items.length);
+    let next = 0;
+    async function worker() {
+      while (true) {
+        const index = next++;
+        if (index >= items.length) return;
+        output[index] = await mapper(items[index]);
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, () => worker()));
+    return output;
+  }
+  const results = await mapWithConcurrency(candidateServers, 2, async (server) => {
     try {
       log("Trying server:", server.name);
       let data = null;
@@ -495,7 +514,7 @@ async function resolve() {
       log(`Server ${server.name} error:`, err.message);
       lastError = err;
     }
-  }));
+  });
   const streams = results.filter(Boolean);
 
   if (streams.length === 0) throw lastError || new Error("All Cinejoy servers failed to return a valid stream");
