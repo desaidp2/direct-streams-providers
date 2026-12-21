@@ -237,7 +237,7 @@ async function legacyEncryptedRequest(server, target) {
   const decRes = await fetchImpl(`${ENCRYPTION_HELPER}/dec-cinejoy`, fetchOptions({
     method: "POST",
     headers: { "User-Agent": UA, "Content-Type": "application/json" },
-    body: JSON.stringify({ text: Buffer.from(sealed).toString("base64").replace(/=+$/, "").replace(/\\+/g, "-").replace(/\\//g, "_"), state }),
+    body: JSON.stringify({ text: Buffer.from(sealed).toString("base64").replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_"), state }),
     signal: AbortSignal.timeout(6000),
   }));
   if (!decRes.ok) throw new Error(`Cinejoy decryption helper HTTP ${decRes.status}`);
@@ -370,7 +370,11 @@ async function resolve() {
   const results = await Promise.all(candidateServers.map(async (server) => {
     try {
       log("Trying server:", server.name);
-      let data;\n      try {\n        data = await encryptedRequest(`/${String(server.name).toLowerCase()}/${requestPath}`, requestPayload);\n      } catch (primaryError) {\n        log(`Primary gateway failed for ${server.name}; trying the documented Cinejoy gateway flow:`, primaryError.message);\n        data = await legacyEncryptedRequest(String(server.name).toLowerCase(), target);\n      }
+      let data;
+      try {\n        data = await encryptedRequest(`/${String(server.name).toLowerCase()}/${requestPath}`, requestPayload);
+      } catch (primaryError) {\n        log(`Primary gateway failed for ${server.name}; trying the documented Cinejoy gateway flow:`, primaryError.message);
+        data = await legacyEncryptedRequest(String(server.name).toLowerCase(), target);
+      }
       const entries = Array.isArray(data?.stream) ? data.stream : [];
       const primaryEntry = entries.find((e) => e?.playlist) || entries[0];
       const playlistUrl = primaryEntry?.playlist;
@@ -405,7 +409,7 @@ async function resolve() {
         // Polaris can return a single-quality media playlist instead of a master.
         // Accept a valid media playlist and infer its quality from the playlist filename.
         if (hlsMetadata.variants === 0) {
-          const namedQuality = new URL(playlistUrl).pathname.match(/(\\d{3,4})p\\.m3u8$/i);
+          const namedQuality = new URL(playlistUrl).pathname.match(/(\d{3,4})p\.m3u8$/i);
           if (namedQuality) hlsMetadata.maxHeight = Number(namedQuality[1]);
           log(`Server ${server.name} returned a single-playlist HLS stream (${hlsMetadata.maxHeight || "unknown"}p)`);
         }
