@@ -334,13 +334,21 @@ async function getServers() {
   const payload = await res.json();
   const listed = Array.isArray(payload) ? payload : payload?.servers;
   if (!Array.isArray(listed)) throw new Error("Invalid Cinejoy servers response");
-  const servers = listed.filter((s) => CINEJOY_SERVERS.includes(String(s?.name || "").toLowerCase()));
+  const listedServers = listed.filter((s) => CINEJOY_SERVERS.includes(String(s?.name || "").toLowerCase()));
+  const byName = new Map(listedServers.map((s) => [String(s.name).toLowerCase(), s]));
+  // Always probe all five known backends. Inventory is advisory and may omit a
+  // temporarily unlisted server; per-server resolution determines availability.
+  const servers = CINEJOY_SERVERS.map((name) => byName.get(name) || {
+    name,
+    "4k": name === "light" || name === "lisbon",
+    status: "unknown",
+  });
   console.info("[Cinejoy] Server inventory:", JSON.stringify(servers.map((s) => ({
     name: s?.name || null,
     status: s?.status || null,
     is4k: s?.["4k"] === true,
   }))));
-  // Keep all five known Cinejoy backends in rotation; the per-server resolver is the actual availability check.\n  return servers;
+  return servers;
 }
 
 async function resolve() {
