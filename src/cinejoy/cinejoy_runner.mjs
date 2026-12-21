@@ -358,16 +358,17 @@ async function resolve() {
   const servers = await getServers();
   const normalizedName = (server) => String(server?.name || "").toLowerCase();
   const uniqueServers = [...new Map(servers.map((server) => [normalizedName(server), server])).values()];
-  // Try every server marked 4K-capable first. Light is first among them because
-  // it has previously returned a verified 2160p master. Keep the remaining
-  // backends as fallbacks, without mislabelling them as 4K.
+  // Always try Cinejoy Light first: it is the preferred 4K backend.
+  // Then try other 4K-capable servers, followed by the remaining fallbacks.
   const candidateServers = uniqueServers.sort((a, b) => {
+    const aName = normalizedName(a);
+    const bName = normalizedName(b);
+    if (aName === "light") return -1;
+    if (bName === "light") return 1;
     const a4k = a?.["4k"] === true ? 1 : 0;
     const b4k = b?.["4k"] === true ? 1 : 0;
     if (a4k !== b4k) return b4k - a4k;
-    if (normalizedName(a) === "light") return -1;
-    if (normalizedName(b) === "light") return 1;
-    return CINEJOY_SERVERS.indexOf(normalizedName(a)) - CINEJOY_SERVERS.indexOf(normalizedName(b));
+    return CINEJOY_SERVERS.indexOf(aName) - CINEJOY_SERVERS.indexOf(bName);
   });
 
   if (candidateServers.length === 0) {
