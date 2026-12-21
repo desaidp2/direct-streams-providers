@@ -30,7 +30,7 @@ if (!input) {
   process.exit(2);
 }
 
-const API_URL = "https://api.wing.st";
+const API_URL = "https://api2.wing.st";
 const WASM_URL = `${API_URL}/crush.wasm`;
 const BASE_URL = (() => {
   try {
@@ -350,12 +350,13 @@ async function resolve() {
           lastError = new Error(`Cinejoy: ${server.name} returned a non-HLS response`);
           return null;
         }
-        // Polaris is known to return a special playlist; do not count it as
-        // working unless we actually fetched a usable HLS playlist body.
-        if (server.name.toLowerCase() === "polaris" &&
-            (!check?.ok || (hlsMetadata.variants === 0 && !/#EXTINF:/i.test(playlistText)))) {
-          log("Polaris returned no usable HLS variants or media segments; skipping...");
-          lastError = new Error("Cinejoy: Polaris playlist has no playable HLS entries");
+        // The Cinejoy server endpoint is expected to return a master playlist.
+        // A bare #EXTM3U or media-only response with no declared variants is
+        // not a confirmed working server; avoid false positives such as the
+        // previous Polaris zero-variant result.
+        if (hlsMetadata.variants === 0) {
+          log(`Server ${server.name} returned no HLS variants, skipping...`);
+          lastError = new Error(`Cinejoy: ${server.name} master playlist has no variants`);
           return null;
         }
       }
