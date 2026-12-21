@@ -371,7 +371,8 @@ async function resolve() {
     try {
       log("Trying server:", server.name);
       let data;
-      try {\n        data = await encryptedRequest(`/${String(server.name).toLowerCase()}/${requestPath}`, requestPayload);
+      try {
+        data = await encryptedRequest(`/${String(server.name).toLowerCase()}/${requestPath}`, requestPayload);
       } catch (primaryError) {\n        log(`Primary gateway failed for ${server.name}; trying the documented Cinejoy gateway flow:`, primaryError.message);
         data = await legacyEncryptedRequest(String(server.name).toLowerCase(), target);
       }
