@@ -201,21 +201,31 @@ async function openResponse(responseBytes, request) {
 }
 
 async function encryptedRequest(path, payload) {
-  const request = await sealRequest({ path, payload });
-  const res = await fetchImpl(`${API_URL}/g`, fetchOptions({
-    method: "POST",
-    headers: {
-      "User-Agent": UA,
-      Referer: `${BASE_URL}/`,
-      Origin: BASE_URL,
-      "Content-Type": "text/plain;charset=UTF-8",
-    },
-    body: request.body,
-    signal: AbortSignal.timeout(12000),
-  }));
-  const responseBytes = new Uint8Array(await res.arrayBuffer());
-  if (!res.ok) throw new Error(`Cinejoy gateway HTTP ${res.status}`);
-  return openResponse(responseBytes, request);
+  // Retry transient upstream 5xx responses once; a single busy server should
+  // not disappear from an otherwise healthy multi-server lookup.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const request = await sealRequest({ path, payload });
+    try {
+      const res = await fetchImpl(`${API_URL}/g`, fetchOptions({
+        method: "POST",
+        headers: {
+          "User-Agent": UA,
+          Referer: `${BASE_URL}/`,
+          Origin: BASE_URL,
+          "Content-Type": "text/plain;charset=UTF-8",
+        },
+        body: request.body,
+        signal: AbortSignal.timeout(12000),
+      }));
+      const responseBytes = new Uint8Array(await res.arrayBuffer());
+      if (!res.ok) throw new Error(`Cinejoy gateway HTTP ${res.status}`);
+      return await openResponse(responseBytes, request);
+    } catch (error) {
+      if (attempt === 1 || !/HTTP 5\\d\\d/.test(error.message || "")) throw error;
+      log(`Retrying transient gateway error for ${path}:`, error.message);
+      await new Promise((resolve) => setTimeout(resolve, 350));
+    }
+  }
 }
 
 // Inspect the master while retaining its original URL, which preserves AUDIO group links.
@@ -308,7 +318,7 @@ async function resolve() {
   const results = await Promise.all(candidateServers.map(async (server) => {
     try {
       log("Trying server:", server.name);
-      const data = await encryptedRequest(`/${server.name}/${requestPath}`, requestPayload);
+      const data = await encryptedRequest(`/${String(server.name).toLowerCase()}/${requestPath}`, requestPayload);
       const entries = Array.isArray(data?.stream) ? data.stream : [];
       const primaryEntry = entries.find((e) => e?.playlist) || entries[0];
       const playlistUrl = primaryEntry?.playlist;
@@ -338,6 +348,14 @@ async function resolve() {
         if (!hlsMetadata.valid) {
           log(`Server ${server.name} returned a non-HLS response, skipping...`);
           lastError = new Error(`Cinejoy: ${server.name} returned a non-HLS response`);
+          return null;
+        }
+        // Polaris is known to return a special playlist; do not count it as
+        // working unless we actually fetched a usable HLS playlist body.
+        if (server.name.toLowerCase() === "polaris" &&
+            (!check?.ok || (hlsMetadata.variants === 0 && !/#EXTINF:/i.test(playlistText)))) {
+          log("Polaris returned no usable HLS variants or media segments; skipping...");
+          lastError = new Error("Cinejoy: Polaris playlist has no playable HLS entries");
           return null;
         }
       }
