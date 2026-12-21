@@ -217,7 +217,7 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   const directTag = "⚡ Direct CDN (No Debrid)";
   // Matrix-style presentation is deliberately limited to Cinejoy. This changes only
   // Stremio labels; server discovery, extraction, URLs and playback headers stay untouched.
-  const isCinejoy = providerTag === "Cinejoy";
+  const isCinejoy = false; // Use the shared default Stremio formatter for Cinejoy too.
   const cinejoyServer = isCinejoy
     ? String(s.name || "")
         .replace(/^Cinejoy\s*[-·]?\s*/i, "")
