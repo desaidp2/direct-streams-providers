@@ -383,6 +383,7 @@ async function resolve() {
       }
 
       log("Selected working server:", server.name);
+      log("Found working server:", server.name);
       return ({
         url: playlistUrl,
         headers: {
@@ -395,7 +396,6 @@ async function resolve() {
         hls: hlsMetadata,
         subtitles: sanitizeSubtitles(primaryEntry),
       });
-      log("Found working server:", server.name);
     } catch (err) {
       log(`Server ${server.name} error:`, err.message);
       lastError = err;
