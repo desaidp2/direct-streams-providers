@@ -373,7 +373,8 @@ async function resolve() {
       let data;
       try {
         data = await encryptedRequest(`/${String(server.name).toLowerCase()}/${requestPath}`, requestPayload);
-      } catch (primaryError) {\n        log(`Primary gateway failed for ${server.name}; trying the documented Cinejoy gateway flow:`, primaryError.message);
+      } catch (primaryError) {
+        log(`Primary gateway failed for ${server.name}; trying the documented Cinejoy gateway flow:`, primaryError.message);
         data = await legacyEncryptedRequest(String(server.name).toLowerCase(), target);
       }
       const entries = Array.isArray(data?.stream) ? data.stream : [];
