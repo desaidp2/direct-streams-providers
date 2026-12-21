@@ -30,7 +30,7 @@ if (!input) {
   process.exit(2);
 }
 
-const API_URL = "https://api2.wing.st";
+const API_URL = "https://api.shegu.st";
 const GATEWAY_URL = "https://api.wing.st";
 const ENCRYPTION_HELPER = "https://enc-dec.app/api";
 const CINEJOY_SERVERS = ["light", "lisbon", "nebula", "sirius", "polaris"];
