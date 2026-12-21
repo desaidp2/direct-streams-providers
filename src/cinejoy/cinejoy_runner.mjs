@@ -402,14 +402,12 @@ async function resolve() {
           lastError = new Error(`Cinejoy: ${server.name} returned a non-HLS response`);
           return null;
         }
-        // The Cinejoy server endpoint is expected to return a master playlist.
-        // A bare #EXTM3U or media-only response with no declared variants is
-        // not a confirmed working server; avoid false positives such as the
-        // previous Polaris zero-variant result.
+        // Polaris can return a single-quality media playlist instead of a master.
+        // Accept a valid media playlist and infer its quality from the playlist filename.
         if (hlsMetadata.variants === 0) {
-          log(`Server ${server.name} returned no HLS variants, skipping...`);
-          lastError = new Error(`Cinejoy: ${server.name} master playlist has no variants`);
-          return null;
+          const namedQuality = new URL(playlistUrl).pathname.match(/(\\d{3,4})p\\.m3u8$/i);
+          if (namedQuality) hlsMetadata.maxHeight = Number(namedQuality[1]);
+          log(`Server ${server.name} returned a single-playlist HLS stream (${hlsMetadata.maxHeight || "unknown"}p)`);
         }
       }
       log(`Server ${server.name} HLS: ${hlsMetadata.variants} variant(s), max ${hlsMetadata.maxHeight || "unknown"}p, ${hlsMetadata.audioTracks} audio rendition(s)`);
