@@ -75,24 +75,29 @@ async function getStreams(tmdbId, type, season, episode) {
       Referer: "https://cinejoy.to/",
       Origin: "https://cinejoy.to",
     };
+    const resolutionLabels = { "2160p": "🏴‍☠️ 4K UHD", "1440p": "🧭 QHD", "1080p": "💀 1080p FHD", "720p": "🦑 720p HD", "576p": "⚓ 576p SD", "480p": "☠️ 480p SD", "360p": "🪵 360p LOW", "240p": "🦴 240p LOW", "144p": "🌊 144p LOW" };
+    const captainLogs = { "2160p": "🏴‍☠️ BLACK PEARL • CAPTAINS LOG", "1440p": "🧭 JACK SPARROW • TREASURE HUNT", "1080p": "💀 FLYING DUTCHMAN • CURSED VOYAGE", "720p": "🦑 KRAKEN • DEEP SEA WARNING", "576p": "⚓ TORTUGA • PIRATE PORT", "480p": "☠️ DEAD MANS CHEST • LOST TREASURE", "360p": "🪵 CURSED DECK • LOW TIDE", "240p": "🦴 SKELETON CREW • SHIPWRECK", "144p": "🌊 DAVY JONES • OCEAN DEPTHS" };
     return resolved.streams.map((resolvedStream) => {
       const hls = resolvedStream.hls || {};
-      const hlsLabel = hls.variants
-        ? ` - ${hls.variants} quality variant(s)${hls.audioTracks ? ` / ${hls.audioTracks} audio track(s)` : ""}`
-        : "";
+      const height = Number(hls.maxHeight) || 0;
+      const resolution = height >= 2160 ? "2160p" : height >= 1440 ? "1440p" : height >= 1080 ? "1080p" : height >= 720 ? "720p" : height >= 576 ? "576p" : height >= 480 ? "480p" : height >= 360 ? "360p" : height >= 240 ? "240p" : height >= 144 ? "144p" : "unknown";
+      const resolutionLabel = resolutionLabels[resolution] || "❓ LOST AT SEA";
+      const captainLog = captainLogs[resolution] || "❓ LOST AT SEA • UNKNOWN SIGNAL";
+      const subtitles = Array.isArray(resolvedStream.subtitles) ? resolvedStream.subtitles : [];
+      const languages = [...new Set(subtitles.map((sub) => sub.language).filter(Boolean))];
+      let filename = "Unknown HLS stream";
+      try { filename = decodeURIComponent(new URL(resolvedStream.url).pathname.split("/").pop() || filename); } catch {}
+      const episodeLabel = isTv ? "S" + String(target.season).padStart(2, "0") + "E" + String(target.episode).padStart(2, "0") : "Movie";
+      const audioLabel = hls.audioTracks ? hls.audioTracks + " audio track(s)" : "Not reported";
+      const title = [captainLog, "⚓ Ship: " + resolvedStream.server, "🗺️ Treasure: " + resolutionLabel + " | HLS", "🧭 Compass: " + resolutionLabel, "🍹 Rum Barrel: Unknown size", "📯 Pirate Tongues: " + (languages.length ? languages.join(" | ") : "Not reported"), "🔱 Cannon Audio: " + audioLabel, "📜 Ancient Scroll: " + filename, episodeLabel, hls.variants ? hls.variants + " quality variant(s)" : ""].filter(Boolean).join("\n");
       return ({
-      name: `Cinejoy - ${resolvedStream.server} - HLS`,
-      title: (isTv ? `S${String(target.season).padStart(2, "0")}E${String(target.episode).padStart(2, "0")}` : "Movie") + ` - ${resolvedStream.server} - Auto HLS${hlsLabel}`,
-      url: resolvedStream.url,
-      quality: "Auto",
-      headers,
-      behaviorHints: { notWebReady: true, proxyHeaders: { request: headers } },
-      subtitles: Array.isArray(resolvedStream.subtitles) ? resolvedStream.subtitles.map((sub) => ({
-        url: sub.url,
-        language: sub.language || "und",
-        name: sub.display || sub.language || "subtitle",
+        name: "Cinejoy • " + resolutionLabel + " • " + resolvedStream.server,
+        title,
+        url: resolvedStream.url,
+        quality: resolution === "unknown" ? "Auto" : resolution,
         headers,
-      })) : [],
+        behaviorHints: { notWebReady: true, proxyHeaders: { request: headers } },
+        subtitles: subtitles.map((sub) => ({ url: sub.url, language: sub.language || "und", name: sub.display || sub.language || "subtitle", headers })),
       });
     });
   } catch (err) {
