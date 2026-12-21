@@ -218,7 +218,7 @@ async function legacyEncryptedRequest(server, target) {
   const encUrl = `${ENCRYPTION_HELPER}/enc-cinejoy?url=${encodeURIComponent(sourceUrl)}`;
   const encRes = await fetchImpl(encUrl, fetchOptions({
     headers: { "User-Agent": UA, Accept: "application/json" },
-    signal: AbortSignal.timeout(6000),
+    signal: AbortSignal.timeout(10000),
   }));
   if (!encRes.ok) throw new Error(`Cinejoy encryption helper HTTP ${encRes.status}`);
   const enc = await encRes.json();
@@ -230,7 +230,7 @@ async function legacyEncryptedRequest(server, target) {
     method: "POST",
     headers: { "User-Agent": UA, Referer: `${BASE_URL}/`, Origin: BASE_URL, Accept: "*/*" },
     body,
-    signal: AbortSignal.timeout(10000),
+    signal: AbortSignal.timeout(15000),
   }));
   const sealed = new Uint8Array(await gatewayRes.arrayBuffer());
   if (!gatewayRes.ok || !sealed.length) throw new Error(`Cinejoy legacy gateway HTTP ${gatewayRes.status}`);
@@ -238,7 +238,7 @@ async function legacyEncryptedRequest(server, target) {
     method: "POST",
     headers: { "User-Agent": UA, "Content-Type": "application/json" },
     body: JSON.stringify({ text: Buffer.from(sealed).toString("base64").replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_"), state }),
-    signal: AbortSignal.timeout(6000),
+    signal: AbortSignal.timeout(10000),
   }));
   if (!decRes.ok) throw new Error(`Cinejoy decryption helper HTTP ${decRes.status}`);
   const dec = await decRes.json();
