@@ -31,6 +31,9 @@ if (!input) {
 }
 
 const API_URL = "https://api2.wing.st";
+const GATEWAY_URL = "https://api.wing.st";
+const ENCRYPTION_HELPER = "https://enc-dec.app/api";
+const CINEJOY_SERVERS = ["light", "lisbon", "nebula", "sirius", "polaris"];
 const WASM_URL = `${API_URL}/crush.wasm`;
 const BASE_URL = (() => {
   try {
@@ -200,6 +203,50 @@ async function openResponse(responseBytes, request) {
   return result.data;
 }
 
+async function legacyEncryptedRequest(server, target) {
+  const params = {
+    title: "Media",
+    type: target.type === "movie" ? "movie" : "series",
+    year: "",
+    imdb: "",
+    tmdb: String(target.tmdbId),
+    server,
+    ...(target.type !== "movie" ? { season: String(target.season || 1), episode: String(target.episode || 1) } : {}),
+  };
+  const query = new URLSearchParams(params).toString();
+  const sourceUrl = `${GATEWAY_URL}/?${query}`;
+  const encUrl = `${ENCRYPTION_HELPER}/enc-cinejoy?url=${encodeURIComponent(sourceUrl)}`;
+  const encRes = await fetchImpl(encUrl, fetchOptions({
+    headers: { "User-Agent": UA, Accept: "application/json" },
+    signal: AbortSignal.timeout(6000),
+  }));
+  if (!encRes.ok) throw new Error(`Cinejoy encryption helper HTTP ${encRes.status}`);
+  const enc = await encRes.json();
+  const data = enc?.result?.data;
+  const state = enc?.result?.state;
+  if (typeof data !== "string" || !data || !state) throw new Error("Cinejoy encryption helper returned no request data");
+  const body = Buffer.from(data.replace(/-/g, "+").replace(/_/g, "/"), "base64");
+  const gatewayRes = await fetchImpl(`${GATEWAY_URL}/g`, fetchOptions({
+    method: "POST",
+    headers: { "User-Agent": UA, Referer: `${BASE_URL}/`, Origin: BASE_URL, Accept: "*/*" },
+    body,
+    signal: AbortSignal.timeout(10000),
+  }));
+  const sealed = new Uint8Array(await gatewayRes.arrayBuffer());
+  if (!gatewayRes.ok || !sealed.length) throw new Error(`Cinejoy legacy gateway HTTP ${gatewayRes.status}`);
+  const decRes = await fetchImpl(`${ENCRYPTION_HELPER}/dec-cinejoy`, fetchOptions({
+    method: "POST",
+    headers: { "User-Agent": UA, "Content-Type": "application/json" },
+    body: JSON.stringify({ text: Buffer.from(sealed).toString("base64").replace(/=+$/, "").replace(/\\+/g, "-").replace(/\\//g, "_"), state }),
+    signal: AbortSignal.timeout(6000),
+  }));
+  if (!decRes.ok) throw new Error(`Cinejoy decryption helper HTTP ${decRes.status}`);
+  const dec = await decRes.json();
+  const result = dec?.result?.data;
+  if (!result || typeof result !== "object") throw new Error("Cinejoy legacy response could not be decrypted");
+  return result;
+}
+
 async function encryptedRequest(path, payload) {
   // Retry transient upstream 5xx responses once; a single busy server should
   // not disappear from an otherwise healthy multi-server lookup.
@@ -275,20 +322,25 @@ function sanitizeSubtitles(entry) {
 }
 
 async function getServers() {
-  const res = await fetchImpl(`${API_URL}/servers`, fetchOptions({
+  let res;
+  try { res = await fetchImpl(`${GATEWAY_URL}/servers`, fetchOptions({
     headers: { "User-Agent": UA, Referer: `${BASE_URL}/`, Origin: BASE_URL },
-    signal: AbortSignal.timeout(8000),
-  }));
+    signal: AbortSignal.timeout(5000),
+  })); } catch (err) { log("Primary server inventory failed:", err.message); }
+  if (!res || !res.ok) {
+    res = await fetchImpl(`${API_URL}/servers`, fetchOptions({ headers: { "User-Agent": UA, Referer: `${BASE_URL}/`, Origin: BASE_URL }, signal: AbortSignal.timeout(5000) }));
+  }
   if (!res.ok) throw new Error(`Cinejoy servers HTTP ${res.status}`);
   const payload = await res.json();
-  const servers = Array.isArray(payload) ? payload : payload?.servers;
-  if (!Array.isArray(servers)) throw new Error("Invalid Cinejoy servers response");
+  const listed = Array.isArray(payload) ? payload : payload?.servers;
+  if (!Array.isArray(listed)) throw new Error("Invalid Cinejoy servers response");
+  const servers = listed.filter((s) => CINEJOY_SERVERS.includes(String(s?.name || "").toLowerCase()));
   console.info("[Cinejoy] Server inventory:", JSON.stringify(servers.map((s) => ({
     name: s?.name || null,
     status: s?.status || null,
     is4k: s?.["4k"] === true,
   }))));
-  return servers.filter((s) => s?.name && s.status === "ok");
+  // Keep all five known Cinejoy backends in rotation; the per-server resolver is the actual availability check.\n  return servers;
 }
 
 async function resolve() {
@@ -318,7 +370,7 @@ async function resolve() {
   const results = await Promise.all(candidateServers.map(async (server) => {
     try {
       log("Trying server:", server.name);
-      const data = await encryptedRequest(`/${String(server.name).toLowerCase()}/${requestPath}`, requestPayload);
+      let data;\n      try {\n        data = await encryptedRequest(`/${String(server.name).toLowerCase()}/${requestPath}`, requestPayload);\n      } catch (primaryError) {\n        log(`Primary gateway failed for ${server.name}; trying the documented Cinejoy gateway flow:`, primaryError.message);\n        data = await legacyEncryptedRequest(String(server.name).toLowerCase(), target);\n      }
       const entries = Array.isArray(data?.stream) ? data.stream : [];
       const primaryEntry = entries.find((e) => e?.playlist) || entries[0];
       const playlistUrl = primaryEntry?.playlist;
