@@ -356,13 +356,15 @@ async function resolve() {
   log("Target:", target);
 
   const servers = await getServers();
-  const with4k = servers.filter((s) => s["4k"] === true);
-  const nebula = servers.filter((s) => s.name === "Nebula");
-  const others = servers.filter((s) => !s["4k"] && s.name !== "Nebula");
-  // Il 4K si prova per primo, ma senza restringere la lista: se nessun server
-  // 4K ha una playlist valida si scende a Nebula/1080p. La qualita' finale la
-  // sceglie il DUAL manifest (_pick_video), che degrada alla variante migliore.
-  const candidateServers = [...new Map([...with4k, ...nebula, ...others].map((server) => [server.name, server])).values()];
+  const normalizedName = (server) => String(server?.name || "").toLowerCase();
+  const light = servers.filter((server) => normalizedName(server) === "light");
+  const nebula = servers.filter((server) => normalizedName(server) === "nebula");
+  const preferred = [...light, ...nebula];
+  const others = servers.filter((server) => !["light", "nebula"].includes(normalizedName(server)));
+  // Always try Light first (4K-capable), then Nebula, for both movies and
+  // episodes. Keep every other server as a fallback if either preferred
+  // backend has no source for this title.
+  const candidateServers = [...new Map([...preferred, ...others].map((server) => [normalizedName(server), server])).values()];
 
   if (candidateServers.length === 0) {
     throw new Error("No active Cinejoy server found");
