@@ -83,7 +83,7 @@ function injectCompanionUrl(code, url) {
 const MANIFEST = {
   id: "community.directstreamsproviders",
   version: "1.1.0",
-  name: "CineJoy + Movy + 7Movies Direct Streams",
+  name: "DD-Sremio",
   description: "CineJoy multi-server, all Movy regional/dubbed sources and 7Movies quality streams",
   resources: ["stream", "subtitles"],
   types: ["movie", "series"],
