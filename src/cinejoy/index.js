@@ -45,6 +45,10 @@ function runResolver(target) {
     child.on("error", err => finish(err));
     child.on("close", code => {
       if (settled) return;
+      // Forward per-server diagnostics from the resolver to Render logs.
+      if (stderr.trim()) {
+        for (const line of stderr.trim().split(/\r?\n/)) console.info("[Cinejoy resolver]", line);
+      }
       const lines = stdout.trim().split(/\r?\n/).filter(Boolean);
       let payload;
       try { payload = JSON.parse(lines[lines.length - 1] || "{}"); }
