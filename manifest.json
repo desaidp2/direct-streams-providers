@@ -1,5 +1,5 @@
 {
-  "name": "Direct Streams Providers",
+  "name": "DD-Sremio",
   "version": "1.0.15",
   "scrapers": [
     {
