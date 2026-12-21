@@ -221,7 +221,7 @@ async function encryptedRequest(path, payload) {
       if (!res.ok) throw new Error(`Cinejoy gateway HTTP ${res.status}`);
       return await openResponse(responseBytes, request);
     } catch (error) {
-      if (attempt === 1 || !/HTTP 5\\d\\d/.test(error.message || "")) throw error;
+      if (attempt === 1 || !/HTTP 5\d\d/.test(error.message || "")) throw error;
       log(`Retrying transient gateway error for ${path}:`, error.message);
       await new Promise((resolve) => setTimeout(resolve, 350));
     }
