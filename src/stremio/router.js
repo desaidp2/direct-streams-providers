@@ -95,11 +95,9 @@ const MANIFEST = {
   },
 };
 
-// All three providers are active. Each provider returns its own independently selectable stream list.
+// Cinejoy is the only active provider on the Movy test service.
 const PROVIDERS = [
   { tag: "Cinejoy", getStreams: getCinejoyStreams },
-  { tag: "Movy", getStreams: getMovyStreams },
-  { tag: "7Movies", getStreams: get7MoviesStreams },
 ];
 
 // Each provider gets this long; a late provider is dropped from the response instead of
