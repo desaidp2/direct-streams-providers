@@ -305,8 +305,7 @@ async function resolve() {
     : { tmdb: target.tmdbId, season: String(target.season || 1), episode: String(target.episode || 1) };
 
   let lastError = null;
-  const streams = [];
-  for (const server of candidateServers) {
+  const results = await Promise.all(candidateServers.map(async (server) => {
     try {
       log("Trying server:", server.name);
       const data = await encryptedRequest(`/${server.name}/${requestPath}`, requestPayload);
@@ -317,7 +316,7 @@ async function resolve() {
       // that is not HLS and is refused by the CDN, so only an m3u8 counts.
       if (!/^https?:\/\/[^\s]+\.m3u8(?:[?#].*)?$/i.test(String(playlistUrl || "").trim())) {
         log(`Server ${server.name} returned no HLS playlist, skipping...`);
-        continue;
+        return null;
       }
 
       const strictHost = playlistUrl.includes("cheaptruckrepairs.cc");
@@ -329,7 +328,7 @@ async function resolve() {
       if (check ? [404, 410].includes(check.status) || (strictHost && !check.ok) : strictHost) {
         log(`Server ${server.name} playlist unreachable (${check?.status}), skipping...`);
         lastError = new Error(`Cinejoy: ${server.name} playlist HTTP ${check?.status || "timeout"}`);
-        continue;
+        return null;
       }
       let playlistText = "";
       let hlsMetadata = { valid: true, variants: 0, maxHeight: 0, audioTracks: 0 };
@@ -339,7 +338,7 @@ async function resolve() {
         if (!hlsMetadata.valid) {
           log(`Server ${server.name} returned a non-HLS response, skipping...`);
           lastError = new Error(`Cinejoy: ${server.name} returned a non-HLS response`);
-          continue;
+          return null;
         }
       }
       log(`Server ${server.name} HLS: ${hlsMetadata.variants} variant(s), max ${hlsMetadata.maxHeight || "unknown"}p, ${hlsMetadata.audioTracks} audio rendition(s)`);
@@ -354,7 +353,7 @@ async function resolve() {
           })).catch(() => null);
           if (!subRes || !subRes.ok) {
             log(`Server ${server.name} sub-manifest unreachable (${subRes?.status}), skipping...`);
-            continue;
+            return null;
           }
           const subText = await subRes.text();
           const segMatches = [...subText.matchAll(/https?:\/\/[^\s"']+\.html/g)]
@@ -377,14 +376,14 @@ async function resolve() {
             );
             if (segChecks.some(r => !r || !r.ok)) {
               log(`Server ${server.name} segment probe failed, skipping...`);
-              continue;
+              return null;
             }
           }
         }
       }
 
       log("Selected working server:", server.name);
-      streams.push({
+      return ({
         url: playlistUrl,
         headers: {
           "User-Agent": UA,
@@ -401,7 +400,8 @@ async function resolve() {
       log(`Server ${server.name} error:`, err.message);
       lastError = err;
     }
-  }
+  }));
+  const streams = results.filter(Boolean);
 
   if (streams.length === 0) throw lastError || new Error("All Cinejoy servers failed to return a valid stream");
   log(`Resolved ${streams.length} of ${candidateServers.length} active Cinejoy servers`);
