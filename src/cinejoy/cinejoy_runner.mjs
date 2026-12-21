@@ -370,12 +370,22 @@ async function resolve() {
   const results = await Promise.all(candidateServers.map(async (server) => {
     try {
       log("Trying server:", server.name);
-      let data;
+      let data = null;
       try {
         data = await encryptedRequest(`/${String(server.name).toLowerCase()}/${requestPath}`, requestPayload);
       } catch (primaryError) {
-        log(`Primary gateway failed for ${server.name}; trying the documented Cinejoy gateway flow:`, primaryError.message);
-        data = await legacyEncryptedRequest(String(server.name).toLowerCase(), target);
+        log(`Primary gateway failed for ${server.name}:`, primaryError.message);
+      }
+      // A successful HTTP response can still contain an empty stream list; try
+      // the currently documented api.wing.st + enc-dec.app flow in that case too.
+      if (!Array.isArray(data?.stream) || data.stream.length === 0) {
+        try {
+          log(`Trying the documented Cinejoy gateway flow for ${server.name}`);
+          data = await legacyEncryptedRequest(String(server.name).toLowerCase(), target);
+        } catch (legacyError) {
+          log(`Legacy gateway failed for ${server.name}:`, legacyError.message);
+          throw legacyError;
+        }
       }
       const entries = Array.isArray(data?.stream) ? data.stream : [];
       const primaryEntry = entries.find((e) => e?.playlist) || entries[0];
