@@ -60,8 +60,8 @@ function parseSubtitles(raw, base) {
   });
 }
 
-async function resolveVidlove(playerUrl, tmdbId, type, season, episode, out) {
-  const page = await fetchText(playerUrl, { Referer: BASE_URL + "/" });
+async function resolveVidlove(playerUrl, tmdbId, type, season, episode, out, referrer = BASE_URL + "/") {
+  const page = await fetchText(playerUrl, { Referer: referrer });
   const html = page.text;
   const api = html.match(/\bvar\s+API\s*=\s*['"] (https:\/\/[^'"]+)['"]/i)?.[1]
     || html.match(/\bvar\s+API\s*=\s*['"](https:\/\/[^'"]+)['"]/i)?.[1];
@@ -97,8 +97,8 @@ async function resolveVidlove(playerUrl, tmdbId, type, season, episode, out) {
   }
 }
 
-async function resolveCinezo(playerUrl, tmdbId, type, season, episode, out) {
-  const page = await fetchText(playerUrl, { Referer: BASE_URL + "/" });
+async function resolveCinezo(playerUrl, tmdbId, type, season, episode, out, referrer = BASE_URL + "/") {
+  const page = await fetchText(playerUrl, { Referer: referrer });
   const assets = [...page.text.matchAll(/<script\b[^>]*type=["']module["'][^>]*src=["']([^"']+)["'][^>]*>/gi)].map(m => m[1]);
   for (const asset of assets) {
     try {
@@ -187,4 +187,4 @@ async function getStreams(tmdbId, mediaType = "movie", season = 1, episode = 1, 
     return [];
   }
 }
-module.exports = { getStreams };
+module.exports = { getStreams, resolveVidlove, resolveCinezo, fetchText, fetchJson, addStream, parseSubtitles, quality };
