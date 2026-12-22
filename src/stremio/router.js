@@ -103,7 +103,7 @@ const MANIFEST = {
   id: "community.directstreamsproviders",
   version: "1.1.0",
   name: "DD-Sremio 4K Lab",
-  description: "🟢 4K Lab test: RiveStream and FrameXTV only. Other providers are disabled.",
+  description: "🟢 4K Lab provider test: RiveStream, FrameXTV, and MovieNerds.",
   resources: ["stream", "subtitles"],
   types: ["movie", "series"],
   idPrefixes: ["tt", "tmdb:"],
@@ -118,7 +118,8 @@ const MANIFEST = {
 const PROVIDERS = [
   { tag: "RiveStream", getStreams: getRiveStreamStreams },
   { tag: "FrameXTV", getStreams: getFrameXTVStreams },
-]; // Only these two providers are enabled in this isolated test.
+  { tag: "MovieNerds", getStreams: getMovieNerdsStreams },
+]; // Isolated 4K Lab test providers.
 
 // Each provider gets this long; a late provider is dropped from the response instead of
 // holding it open. Response time is bounded by max(deadline), not by the slowest upstream.
@@ -309,7 +310,7 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   const isMovieNerds = providerTag === "MovieNerds";
   const isAtlantic = providerTag === "Atlantic";
   const isArrowTV = providerTag === "ArrowTV";
-  const isLabServerProvider = providerTag === "RiveStream" || providerTag === "FrameXTV";
+
   const cinejoyServer = isCinejoy
     ? String(s.name || "")
         .replace(/^Cinejoy\s*[-·]?\s*/i, "")
@@ -342,8 +343,6 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   const movyIcon = ({ miami: "🌴", boise: "🏔️", delhi: "🇮🇳" })[movyServerName.toLowerCase().split(/\s+/)[0]] || "🎬";
   const movyQualityIcon = /4K/i.test(qualityLabel) || Number.parseInt(qualityLabel, 10) >= 2160 ? "💎" : Number.parseInt(qualityLabel, 10) >= 1080 ? "⭐" : "🎥";
   const cinejoyDetails = `${serverIcon} ${serverName}  •  ${qualityIcon} ${qualityLabel}  •  🎞️ HLS`;
-  const labFormat = String(s.title || "").split(/[•·]/)[2]?.trim().toUpperCase() || "HLS";
-  const labServerDetails = `${serverIcon} ${serverName}  •  ${qualityIcon} ${qualityLabel}  •  🎞️ ${labFormat}`;
   // Provider-specific presentation changes only Stremio labels; stream URLs, headers,
   // subtitles and playback behavior remain untouched.
   const torboxSourceName = String(s.name || "").replace(/^Torbox\\s*[-·|]?\\s*/i, "").trim();
@@ -352,7 +351,7 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
     : /720|\\bHD\\b|576|480|360/i.test(torboxQualityText) ? "🎥" : "📺";
   const torboxSizeLabel = formatTorboxSize(torboxSizeBytes(s));
   const torboxDetails = `${torboxSourceName ? torboxSourceName.toUpperCase() + "  •  " : ""}TORBOX  •  ${torboxQualityIcon} ${qualityLabel}${torboxSizeLabel ? "  •  📦 " + torboxSizeLabel : ""}`;
-  const displayName = isCinejoy ? "🎬 Cinejoy" : isLabServerProvider ? `🎬 ${providerTag}` : isShuttleTV ? "📺 ShuttleTV" : isVidLink ? "🎬 VidLink" : isMovy ? "🎬 Movy" : isMovieNerds ? "🎬 MovieNerds" : isAtlantic ? "🌊 Atlantic" : isArrowTV ? "🏹 ArrowTV" : isTorbox ? "🎬 Torbox" : "[DirectStreams] · " + (s.name || providerTag);
+  const displayName = isCinejoy ? "🎬 Cinejoy" : isShuttleTV ? "📺 ShuttleTV" : isVidLink ? "🎬 VidLink" : isMovy ? "🎬 Movy" : isMovieNerds ? "🎬 MovieNerds" : isAtlantic ? "🌊 Atlantic" : isArrowTV ? "🏹 ArrowTV" : isTorbox ? "🎬 Torbox" : "[DirectStreams] · " + (s.name || providerTag);
   const movyDetails = `${movyIcon} ${movyServerName.toUpperCase()}  •  ${movyQualityIcon} ${qualityLabel}  •  🎞️ HLS`;
   const vidlinkQualityIcon = /4K|2160|1440/i.test(qualityLabel) ? "💎"
     : /1080|FHD/i.test(qualityLabel) ? "⭐" : "🎥";
@@ -366,8 +365,6 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   const arrowDetails = `🏹 ${arrowServer ? arrowServer.toUpperCase() + "  •  " : ""}ARROTV  •  ${movieNerdsQualityIcon} ${qualityLabel}  •  🎞️ HLS`;
   const displayTitle = (isCinejoy || isShuttleTV) && !s.externalUrl
     ? cinejoyDetails + subCount
-    : isLabServerProvider && !s.externalUrl
-      ? labServerDetails + subCount
     : isVidLink && !s.externalUrl
       ? `🔗 VIDLINK  •  ${vidlinkQualityIcon} ${qualityLabel}` + subCount
       : isMovieNerds && !s.externalUrl
