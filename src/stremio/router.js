@@ -32,6 +32,8 @@ const { getStreams: getFprimeStreams } = require("../fprime/index");
 const { getStreams: getMappleStreams } = require("../mapple/index");
 const { getStreams: getRiveStreamStreams } = require("../rivestream/index");
 const { getStreams: getFrameXTVStreams } = require("../framextv/index");
+const { getStreams: get111477Streams } = require("../111477/index");
+const { getStreams: getZxcStreamStreams } = require("../zxcstream/index");
 const { getStreams: getDexterStreams } = require("../dexter/index");
 const { getStreams: getCineVoodStreams } = require("../cinevood/index");
 const { getStreams: getFlyStreamStreams } = require("../flystream/index");
@@ -101,7 +103,7 @@ const MANIFEST = {
   id: "community.directstreamsproviders",
   version: "1.1.0",
   name: "DD-Sremio 4K Lab",
-  description: "🟢 4K Lab test: Vivarium, fprime, Mapple, RiveStream, FrameXTV, Dexter and CineVood. Other providers remain disabled.",
+  description: "🟢 4K Lab test: Vivarium, fprime, Mapple, RiveStream, FrameXTV, 111477 and ZXCStream. Other providers remain disabled.",
   resources: ["stream", "subtitles"],
   types: ["movie", "series"],
   idPrefixes: ["tt", "tmdb:"],
@@ -119,7 +121,9 @@ const PROVIDERS = [
   { tag: "Mapple", getStreams: getMappleStreams },
   { tag: "RiveStream", getStreams: getRiveStreamStreams },
   { tag: "FrameXTV", getStreams: getFrameXTVStreams },
-]; // Only these five providers are enabled in this isolated test.
+  { tag: "111477", getStreams: get111477Streams },
+  { tag: "ZXCStream", getStreams: getZxcStreamStreams },
+]; // Only these seven providers are enabled in this isolated test.
 
 // Each provider gets this long; a late provider is dropped from the response instead of
 // holding it open. Response time is bounded by max(deadline), not by the slowest upstream.
@@ -142,7 +146,9 @@ const VIVARIUM_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(proc
 const FPRIME_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.FPRIME_PROVIDER_DEADLINE_MS || 35000));
 const MAPPLE_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.MAPPLE_PROVIDER_DEADLINE_MS || 40000));
 const RIVESTREAM_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.RIVESTREAM_PROVIDER_DEADLINE_MS || 18000));
-const FRAMEXTV_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.FRAMEX_PROVIDER_DEADLINE_MS || 40000));\nconst DEXTER_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.DEXTER_PROVIDER_DEADLINE_MS || 18000));\nconst CINEVOOD_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.CINEVOOD_PROVIDER_DEADLINE_MS || 30000));
+const FRAMEXTV_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.FRAMEX_PROVIDER_DEADLINE_MS || 40000));
+const DEXTER_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.DEXTER_PROVIDER_DEADLINE_MS || 18000));
+const CINEVOOD_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.CINEVOOD_PROVIDER_DEADLINE_MS || 30000));
 const SEVEN_MOVIES_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.SEVEN_MOVIES_PROVIDER_DEADLINE_MS || 18000));
 // ShuttleTV currently has slow/unreachable CineSrc workers on hosted egress. Keep it
 // from holding the entire Stremio response open; other providers must return promptly.
@@ -420,7 +426,7 @@ async function resolveStreams(type, rawId, baseUrl) {
     const results = await Promise.all(
       PROVIDERS.map((p) =>
         withDeadline(
-          p.tag === "Torbox"
+          (p.tag === "Torbox" || p.tag === "111477" || p.tag === "ZXCStream")
             ? p.getStreams(tmdbId, normType, season, episode, imdbId)
             : p.tag === "MovieNerds" || p.tag === "SweetFox" || p.tag === "Atlantic" || p.tag === "ArrowTV"
               ? p.getStreams(tmdbId, normType, season, episode, { imdbId })
