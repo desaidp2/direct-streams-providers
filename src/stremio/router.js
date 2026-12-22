@@ -201,6 +201,52 @@ function createVidRiftExternalStream(type, tmdbId, season, episode) {
   };
 }
 
+function torboxQualityRank(stream) {
+  const quality = [stream.quality, stream.resolution, stream.title, stream.name]
+    .filter(Boolean).join(" ").toLowerCase();
+  if (/\\b4k\\b|2160/.test(quality)) return 0;
+  if (/\\b1080\\b|fhd|full[ -]?hd/.test(quality)) return 1;
+  if (/\\b(720|576|480|360)\\b|\\bhd\\b/.test(quality)) return 2;
+  return 3;
+}
+
+function torboxSizeBytes(stream) {
+  const hints = stream.behaviorHints || {};
+  for (const value of [hints.videoSize, stream.videoSize, stream.size, stream.fileSize, stream.filesize]) {
+    if (typeof value === "number" && Number.isFinite(value) && value > 0) return value;
+    if (typeof value === "string") {
+      const match = value.match(/([\\d.]+)\\s*(bytes?|b|kb|kib|mb|mib|gb|gib|tb|tib)\\b/i);
+      if (match) {
+        const amount = Number(match[1]);
+        const unit = match[2].toLowerCase();
+        const power = /^(kb|mb|gb|tb)$/.test(unit) ? 1000 : 1024;
+        const exponent = ({ b: 0, byte: 0, bytes: 0, kb: 1, kib: 1, mb: 2, mib: 2, gb: 3, gib: 3, tb: 4, tib: 4 })[unit];
+        if (Number.isFinite(amount) && exponent !== undefined) return amount * Math.pow(power, exponent);
+      }
+    }
+  }
+  const text = [stream.title, stream.name].filter(Boolean).join(" ");
+  const match = text.match(/([\\d.]+)\\s*(KB|KiB|MB|MiB|GB|GiB|TB|TiB)\\b/i);
+  if (!match) return null;
+  const amount = Number(match[1]);
+  const unit = match[2].toLowerCase();
+  const power = /^(kb|mb|gb|tb)$/.test(unit) ? 1000 : 1024;
+  const exponent = ({ kb: 1, kib: 1, mb: 2, mib: 2, gb: 3, gib: 3, tb: 4, tib: 4 })[unit];
+  return Number.isFinite(amount) ? amount * Math.pow(power, exponent) : null;
+}
+
+function formatTorboxSize(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "";
+  const units = ["B", "KB", "GB", "TB"];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  return value.toFixed(unit >= 2 ? 2 : 0) + " " + units[unit];
+}
+
 /**
  * Transforms internal provider streams to Stremio Stream objects.
  * Providers attach one shared subtitle array to all their streams; `subMemo` (one per
@@ -255,7 +301,8 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   const torboxQualityIcon = /4K|2160/i.test(qualityLabel) || Number.parseInt(qualityLabel, 10) >= 2160
     ? "💎"
     : Number.parseInt(qualityLabel, 10) >= 1080 ? "⭐" : "🎥";
-  const torboxDetails = `📦 ${torboxSourceName ? torboxSourceName.toUpperCase() + "  •  " : ""}TORBOX  •  ${torboxQualityIcon} ${qualityLabel}`;
+  const torboxSizeLabel = formatTorboxSize(torboxSizeBytes(s));
+  const torboxDetails = `${torboxSourceName ? torboxSourceName.toUpperCase() + "  •  " : ""}TORBOX  •  ${torboxQualityIcon} ${qualityLabel}${torboxSizeLabel ? "  •  📦 " + torboxSizeLabel : ""}`;
   const displayName = isCinejoy ? "🎬 Cinejoy" : isMovy ? "🎬 Movy" : isTorbox ? "🎬 Torbox" : "[DirectStreams] · " + (s.name || providerTag);
   const movyDetails = `${movyIcon} ${movyServerName.toUpperCase()}  •  ${movyQualityIcon} ${qualityLabel}  •  🎞️ HLS`;
   const displayTitle = isCinejoy && !s.externalUrl
@@ -324,6 +371,18 @@ async function resolveStreams(type, rawId, baseUrl) {
     for (let i = 0; i < PROVIDERS.length; i++) {
       const list = results[i];
       if (!Array.isArray(list)) continue;
+      // Torbox: group 4K, FHD, then HD; within each group sort known file sizes smallest first.
+      if (PROVIDERS[i].tag === "Torbox") {
+        list.sort((a, b) => {
+          const qualityDiff = torboxQualityRank(a) - torboxQualityRank(b);
+          if (qualityDiff) return qualityDiff;
+          const aSize = torboxSizeBytes(a);
+          const bSize = torboxSizeBytes(b);
+          if (aSize == null) return bSize == null ? 0 : 1;
+          if (bSize == null) return -1;
+          return aSize - bSize;
+        });
+      }
       const resolvedList = await Promise.all(list.map(async (original) => {
         let s = original;
         // Providers opt in explicitly with extractorUrl. Existing direct media URLs
