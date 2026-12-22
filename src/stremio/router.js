@@ -411,7 +411,7 @@ async function resolveStreams(type, rawId, baseUrl) {
             : p.tag === "MovieNerds" || p.tag === "SweetFox" || p.tag === "Atlantic" || p.tag === "ArrowTV"
               ? p.getStreams(tmdbId, normType, season, episode, { imdbId })
               : p.getStreams(tmdbId, normType, season, episode),
-          p.tag === "Cinejoy" ? CINEJOY_PROVIDER_DEADLINE_MS : p.tag === "VidLink" ? VIDLINK_PROVIDER_DEADLINE_MS : p.tag === "Movy" ? MOVY_PROVIDER_DEADLINE_MS : p.tag === "SweetFox" ? SWEETFOX_PROVIDER_DEADLINE_MS : p.tag === "MovieNerds" ? MOVIENERDS_PROVIDER_DEADLINE_MS : p.tag === "ArrowTV" ? ARROWTV_PROVIDER_DEADLINE_MS : p.tag === "Vidy" ? VIDY_PROVIDER_DEADLINE_MS : p.tag === "Torbox" ? TORBOX_PROVIDER_DEADLINE_MS : p.tag === "7Movies" ? SEVEN_MOVIES_PROVIDER_DEADLINE_MS : p.tag === "ShuttleTV" ? SHUTTLETV_PROVIDER_DEADLINE_MS : PROVIDER_DEADLINE_MS,
+          p.tag === "Cinejoy" ? CINEJOY_PROVIDER_DEADLINE_MS : p.tag === "VidLink" ? VIDLINK_PROVIDER_DEADLINE_MS : p.tag === "Movy" ? MOVY_PROVIDER_DEADLINE_MS : p.tag === "SweetFox" ? SWEETFOX_PROVIDER_DEADLINE_MS : p.tag === "MovieNerds" ? MOVIENERDS_PROVIDER_DEADLINE_MS : p.tag === "ArrowTV" ? ARROWTV_PROVIDER_DEADLINE_MS : p.tag === "Vidy" ? VIDY_PROVIDER_DEADLINE_MS : p.tag === "Torbox" ? TORBOX_PROVIDER_DEADLINE_MS : p.tag === "7Movies" ? SEVEN_MOVIES_PROVIDER_DEADLINE_MS : p.tag === "ShuttleTV" ? Math.max(10000, Number(process.env.SHUTTLETV_PROVIDER_DEADLINE_MS || 18000)) : PROVIDER_DEADLINE_MS,
           p.tag
         )
       )
