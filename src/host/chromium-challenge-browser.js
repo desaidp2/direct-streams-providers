@@ -20,6 +20,7 @@
  */
 
 const fs = require("fs");
+const path = require("path");
 
 const DEFAULT_TIMEOUT_MS = 15000;
 const MAX_TABS = 2;
@@ -58,9 +59,31 @@ function getContext() {
   if (!contextPromise) {
     resolveDisplay();
     const { chromium } = loadBrowserEngine();
+    // Render's npm postinstall downloads Patchright's browser under node_modules.
+    // Its default executablePath still points at the global Playwright cache, which is not
+    // present in the runtime image. Prefer the bundled binary and retain explicit overrides.
+    function bundledChromiumPath() {
+      const roots = [
+        path.resolve(__dirname, "../../node_modules/patchright-core/.local-browsers"),
+        path.resolve(__dirname, "../../node_modules/playwright-core/.local-browsers"),
+      ];
+      for (const root of roots) {
+        if (!fs.existsSync(root)) continue;
+        const versions = fs.readdirSync(root).filter((name) => /^chromium-\\d+$/.test(name)).sort().reverse();
+        for (const version of versions) {
+          for (const relative of ["chrome-linux64/chrome", "chrome-linux/chrome"]) {
+            const candidate = path.join(root, version, relative);
+            if (fs.existsSync(candidate)) return candidate;
+          }
+        }
+      }
+      return null;
+    }
     const execPath =
       process.env.CHALLENGE_BROWSER_PATH ||
+      bundledChromiumPath() ||
       (typeof chromium.executablePath === "function" ? chromium.executablePath() : "/usr/bin/chromium");
+    console.log("[ChallengeBrowser] Chromium executable:", execPath);
     const profileDir = resolveProfileDir();
     const headless = process.env.CHALLENGE_BROWSER_HEADLESS !== "0";
     contextPromise = chromium
