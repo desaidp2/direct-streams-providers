@@ -285,7 +285,8 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   const isMovy = providerTag === "Movy";
   const isTorbox = providerTag === "Torbox";
   const isVidLink = providerTag === "VidLink";
-  const isMovieNerds = providerTag === "MovieNerds";\n  const isAtlantic = providerTag === "Atlantic";
+  const isMovieNerds = providerTag === "MovieNerds";
+  const isAtlantic = providerTag === "Atlantic";
   const isArrowTV = providerTag === "ArrowTV";
   const cinejoyServer = isCinejoy
     ? String(s.name || "")
@@ -343,6 +344,10 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
       ? `🔗 VIDLINK  •  ${vidlinkQualityIcon} ${qualityLabel}` + subCount
       : isMovieNerds && !s.externalUrl
         ? movieNerdsDetails + subCount
+      : isAtlantic && !s.externalUrl
+        ? atlanticDetails + subCount
+      : isArrowTV && !s.externalUrl
+        ? arrowDetails + subCount
         : isMovy && !s.externalUrl
           ? movyDetails + (String(s.title || "").match(/Hindi/i) ? "  •  🇮🇳 HINDI" : "") + subCount
         : isTorbox && !s.externalUrl
