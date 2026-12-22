@@ -335,9 +335,11 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   const movieNerdsQualityIcon = /4K|2160|1440/i.test(qualityLabel) ? "💎"
     : /1080|FHD/i.test(qualityLabel) ? "⭐" : "🎥";
   const movieNerdsSource = String(s.name || "").replace(/^MovieNerds\s*[-·|]?\s*/i, "").trim();
-  const movieNerdsDetails = `🧠 ${movieNerdsSource ? movieNerdsSource.toUpperCase() + "  •  " : ""}MOVIENERDS  •  ${movieNerdsQualityIcon} ${qualityLabel}  •  🎞️ HLS`;\n  const atlanticServer = String(s.name || "").replace(/^Atlantic\\s*[-·|]?\\s*/i, "").trim();\n  const atlanticDetails = `🌊 ${atlanticServer ? atlanticServer.toUpperCase() + "  •  " : ""}ATLANTIC  •  🎞️ HLS`;
+  const movieNerdsDetails = `🧠 ${movieNerdsSource ? movieNerdsSource.toUpperCase() + "  •  " : ""}MOVIENERDS  •  ${movieNerdsQualityIcon} ${qualityLabel}  •  🎞️ HLS`;
+  const atlanticServer = String(s.name || "").replace(/^Atlantic\\s*[-·|]?\\s*/i, "").trim();
+  const atlanticDetails = `🌊 ${atlanticServer ? atlanticServer.toUpperCase() + "  •  " : ""}ATLANTIC  •  🎞️ HLS`;
   const arrowServer = String(s.name || "").replace(/^ArrowTV\\s*[-·|]?\\s*/i, "").trim();
-  const arrowDetails = `🏹 ${arrowServer ? arrowServer.toUpperCase() + "  •  " : ""}ARROWTv  •  ${movieNerdsQualityIcon} ${qualityLabel}  •  🎞️ HLS`;
+  const arrowDetails = `🏹 ${arrowServer ? arrowServer.toUpperCase() + "  •  " : ""}ARROTV  •  ${movieNerdsQualityIcon} ${qualityLabel}  •  🎞️ HLS`;
   const displayTitle = isCinejoy && !s.externalUrl
     ? cinejoyDetails + subCount
     : isVidLink && !s.externalUrl
