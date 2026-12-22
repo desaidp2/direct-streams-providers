@@ -62,7 +62,7 @@ function getContext() {
       process.env.CHALLENGE_BROWSER_PATH ||
       (typeof chromium.executablePath === "function" ? chromium.executablePath() : "/usr/bin/chromium");
     const profileDir = resolveProfileDir();
-    const headless = process.env.CHALLENGE_BROWSER_HEADLESS === "1";
+    const headless = process.env.CHALLENGE_BROWSER_HEADLESS !== "0";
     contextPromise = chromium
       .launchPersistentContext(profileDir, {
         executablePath: execPath,
