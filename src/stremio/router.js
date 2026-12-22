@@ -25,6 +25,10 @@ const { getStreams: getAtlanticStreams } = require("../atlantic/index");
 const { getStreams: getShuttleTvStreams } = require("../shuttletv/index");
 const { getStreams: getArrowTvStreams } = require("../arrowtv/index");
 const { getStreams: getVidyStreams } = require("../vidy/index");
+const { getStreams: getCineLiteStreams } = require("../cinelite/index");
+const { getStreams: getPopcornMoviesStreams } = require("../popcornmovies/index");
+const { getStreams: getVivariumStreams } = require("../vivarium/index");
+const { getStreams: getFprimeStreams } = require("../fprime/index");
 const { getStreams: getFlyStreamStreams } = require("../flystream/index");
 const { CORS_HEADERS } = require("./http-constants");
 const { handleSubtitleProxy } = require("./subtitle-proxy");
@@ -92,7 +96,7 @@ const MANIFEST = {
   id: "community.directstreamsproviders",
   version: "1.1.0",
   name: "DD-Sremio 4K Lab",
-  description: "Isolated 4K source test: ArrowTV and Vidy. ShuttleTV and FlyStream are disabled due to hosted upstream failures.",
+  description: "Isolated 4K source lab: ArrowTV, Vidy, CineLite, PopcornMovies, Vivarium and fprime. ShuttleTV and FlyStream are disabled.",
   resources: ["stream", "subtitles"],
   types: ["movie", "series"],
   idPrefixes: ["tt", "tmdb:"],
@@ -107,7 +111,11 @@ const MANIFEST = {
 const PROVIDERS = [
   { tag: "ArrowTV", getStreams: getArrowTvStreams },
   { tag: "Vidy", getStreams: getVidyStreams },
-]; // ShuttleTV and FlyStream remain disabled; testing independent FMHY candidates.
+  { tag: "CineLite", getStreams: getCineLiteStreams },
+  { tag: "PopcornMovies", getStreams: getPopcornMoviesStreams },
+  { tag: "Vivarium", getStreams: getVivariumStreams },
+  { tag: "fprime", getStreams: getFprimeStreams },
+]; // ShuttleTV and FlyStream remain disabled.
 
 // Each provider gets this long; a late provider is dropped from the response instead of
 // holding it open. Response time is bounded by max(deadline), not by the slowest upstream.
@@ -124,6 +132,10 @@ const MOVIENERDS_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(pr
 const SWEETFOX_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.SWEETFOX_PROVIDER_DEADLINE_MS || 30000));
 const ARROWTV_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.ARROWTV_PROVIDER_DEADLINE_MS || 30000));
 const VIDY_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.VIDY_PROVIDER_DEADLINE_MS || 10000));
+const CINELITE_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.CINELITE_PROVIDER_DEADLINE_MS || 18000));
+const POPCORN_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.POPCORN_PROVIDER_DEADLINE_MS || 30000));
+const VIVARIUM_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.VIVARIUM_PROVIDER_DEADLINE_MS || 30000));
+const FPRIME_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.FPRIME_PROVIDER_DEADLINE_MS || 35000));
 const SEVEN_MOVIES_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.SEVEN_MOVIES_PROVIDER_DEADLINE_MS || 18000));
 // ShuttleTV currently has slow/unreachable CineSrc workers on hosted egress. Keep it
 // from holding the entire Stremio response open; other providers must return promptly.
@@ -406,7 +418,7 @@ async function resolveStreams(type, rawId, baseUrl) {
             : p.tag === "MovieNerds" || p.tag === "SweetFox" || p.tag === "Atlantic" || p.tag === "ArrowTV"
               ? p.getStreams(tmdbId, normType, season, episode, { imdbId })
               : p.getStreams(tmdbId, normType, season, episode),
-          p.tag === "Cinejoy" ? CINEJOY_PROVIDER_DEADLINE_MS : p.tag === "VidLink" ? VIDLINK_PROVIDER_DEADLINE_MS : p.tag === "Movy" ? MOVY_PROVIDER_DEADLINE_MS : p.tag === "SweetFox" ? SWEETFOX_PROVIDER_DEADLINE_MS : p.tag === "MovieNerds" ? MOVIENERDS_PROVIDER_DEADLINE_MS : p.tag === "ArrowTV" ? ARROWTV_PROVIDER_DEADLINE_MS : p.tag === "Vidy" ? VIDY_PROVIDER_DEADLINE_MS : p.tag === "Torbox" ? TORBOX_PROVIDER_DEADLINE_MS : p.tag === "7Movies" ? SEVEN_MOVIES_PROVIDER_DEADLINE_MS : p.tag === "ShuttleTV" ? Math.max(10000, Number(process.env.SHUTTLETV_PROVIDER_DEADLINE_MS || 18000)) : PROVIDER_DEADLINE_MS,
+          p.tag === "Cinejoy" ? CINEJOY_PROVIDER_DEADLINE_MS : p.tag === "VidLink" ? VIDLINK_PROVIDER_DEADLINE_MS : p.tag === "Movy" ? MOVY_PROVIDER_DEADLINE_MS : p.tag === "SweetFox" ? SWEETFOX_PROVIDER_DEADLINE_MS : p.tag === "MovieNerds" ? MOVIENERDS_PROVIDER_DEADLINE_MS : p.tag === "ArrowTV" ? ARROWTV_PROVIDER_DEADLINE_MS : p.tag === "Vidy" ? VIDY_PROVIDER_DEADLINE_MS : p.tag === "CineLite" ? CINELITE_PROVIDER_DEADLINE_MS : p.tag === "PopcornMovies" ? POPCORN_PROVIDER_DEADLINE_MS : p.tag === "Vivarium" ? VIVARIUM_PROVIDER_DEADLINE_MS : p.tag === "fprime" ? FPRIME_PROVIDER_DEADLINE_MS : p.tag === "Torbox" ? TORBOX_PROVIDER_DEADLINE_MS : p.tag === "7Movies" ? SEVEN_MOVIES_PROVIDER_DEADLINE_MS : p.tag === "ShuttleTV" ? Math.max(10000, Number(process.env.SHUTTLETV_PROVIDER_DEADLINE_MS || 18000)) : PROVIDER_DEADLINE_MS,
           p.tag
         )
       )
