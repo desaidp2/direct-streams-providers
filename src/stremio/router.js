@@ -316,13 +316,17 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   const torboxDetails = `${torboxSourceName ? torboxSourceName.toUpperCase() + "  •  " : ""}TORBOX  •  ${torboxQualityIcon} ${qualityLabel}${torboxSizeLabel ? "  •  📦 " + torboxSizeLabel : ""}`;
   const displayName = isCinejoy ? "🎬 Cinejoy" : isVidLink ? "🎬 VidLink" : isMovy ? "🎬 Movy" : isTorbox ? "🎬 Torbox" : "[DirectStreams] · " + (s.name || providerTag);
   const movyDetails = `${movyIcon} ${movyServerName.toUpperCase()}  •  ${movyQualityIcon} ${qualityLabel}  •  🎞️ HLS`;
+  const vidlinkQualityIcon = /4K|2160|1440/i.test(qualityLabel) ? "💎"
+    : /1080|FHD/i.test(qualityLabel) ? "⭐" : "🎥";
   const displayTitle = isCinejoy && !s.externalUrl
     ? cinejoyDetails + subCount
-    : isMovy && !s.externalUrl
-      ? movyDetails + (String(s.title || "").match(/Hindi/i) ? "  •  🇮🇳 HINDI" : "") + subCount
-      : isTorbox && !s.externalUrl
-        ? torboxDetails + subCount
-        : s.externalUrl ? (s.title || s.name || "Open external player") : (s.title || s.quality || "Stream") + " · " + directTag + subCount;
+    : isVidLink && !s.externalUrl
+      ? `🔗 VIDLINK  •  ${vidlinkQualityIcon} ${qualityLabel}` + subCount
+      : isMovy && !s.externalUrl
+        ? movyDetails + (String(s.title || "").match(/Hindi/i) ? "  •  🇮🇳 HINDI" : "") + subCount
+        : isTorbox && !s.externalUrl
+          ? torboxDetails + subCount
+          : s.externalUrl ? (s.title || s.name || "Open external player") : (s.title || s.quality || "Stream") + " · " + directTag + subCount;
 
   const stream = {
     name: displayName,
