@@ -130,7 +130,7 @@ const SWEETFOX_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(proc
 const ARROWTV_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.ARROWTV_PROVIDER_DEADLINE_MS || 30000));
 const VIDY_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.VIDY_PROVIDER_DEADLINE_MS || 10000));
 const SEVEN_MOVIES_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.SEVEN_MOVIES_PROVIDER_DEADLINE_MS || 18000));
-const SHUTTLETV_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.SHUTTLETV_PROVIDER_DEADLINE_MS || 75000));
+// ShuttleTV currently has slow/unreachable CineSrc workers on hosted egress. Keep it\n// from holding the entire Stremio response open; other providers must return promptly.\nconst SHUTTLETV_PROVIDER_DEADLINE_MS = Math.max(10000, Number(process.env.SHUTTLETV_PROVIDER_DEADLINE_MS || 18000));
 
 // Identical concurrent stream requests (players often fire the same one 2-3 times while the
 // sheet opens) share one resolution: k duplicates cost 1 x P provider calls, not k x P.
