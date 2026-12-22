@@ -47,7 +47,8 @@ const ORIGINAL_AUDIO_SERVERS = [
 // 4.8 s live) no longer holds back a working server (Reno). Every listed server is checked, with
 // at most three requests in flight, so each region can contribute additional sources.
 // Worst case 19 endpoints (13 original + 6 dubbed/anime), one attempt each (site: retry 0).
-const PRIMARY_SERVERS = ORIGINAL_AUDIO_SERVERS.slice(0, 3);
+// Only the two regions the Movy site marks as potentially 4K.
+const PRIMARY_SERVERS = ORIGINAL_AUDIO_SERVERS.slice(0, 2);
 // Temporary test: query only Miami and Boise. Keep the fallback lists disabled during this test.
 const FALLBACK_SERVERS = [];
 const DUBBED_SERVERS = [];
@@ -417,9 +418,11 @@ async function getStreams(tmdbId, mediaType, season, episode, opts) {
 
     // Movy test output is limited to the requested quality tiers. Auto/Unknown and
     // resolutions below 720p are excluded rather than exposing unwanted low-quality rows.
-    const allowedQualities = new Set(["4K", "1080P", "720P"]);
-    const filteredRows = rows.filter((row) => allowedQualities.has(String(row.quality || "").toUpperCase()));
+    // Strict 4K-only output: no 1080p, 720p, Auto, or unknown-quality rows.
+    const filteredRows = rows.filter((row) => String(row.quality || "").toUpperCase() === "4K");
     sortByQuality(filteredRows);
+    // Keep the result compact: at most three 4K choices across Miami and Boise.
+    filteredRows.splice(3);
     if (filteredRows.length) {
       streamCache.set(key, filteredRows, STREAM_TTL_MS);
     } else {
