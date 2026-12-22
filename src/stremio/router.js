@@ -92,7 +92,7 @@ const MANIFEST = {
   id: "community.directstreamsproviders",
   version: "1.1.0",
   name: "DD-Sremio 4K Lab",
-  description: "Isolated 4K source test: ShuttleTV and FlyStream. Additional FMHY candidates are being evaluated.",
+  description: "Isolated 4K source test: ArrowTV and Vidy. ShuttleTV and FlyStream are disabled due to hosted upstream failures.",
   resources: ["stream", "subtitles"],
   types: ["movie", "series"],
   idPrefixes: ["tt", "tmdb:"],
@@ -104,7 +104,10 @@ const MANIFEST = {
 };
 
 // Providers are queried in parallel and their results are returned in this display order.
-const PROVIDERS = []; // ShuttleTV and FlyStream disabled: hosted upstream requests are failing.
+const PROVIDERS = [
+  { tag: "ArrowTV", getStreams: getArrowTvStreams },
+  { tag: "Vidy", getStreams: getVidyStreams },
+]; // ShuttleTV and FlyStream remain disabled; testing independent FMHY candidates.
 
 // Each provider gets this long; a late provider is dropped from the response instead of
 // holding it open. Response time is bounded by max(deadline), not by the slowest upstream.
