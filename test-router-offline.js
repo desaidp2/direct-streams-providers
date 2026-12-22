@@ -41,6 +41,7 @@ function stub(rel, exportsObj) {
 }
 stub("src/movy/index.js", { fetchSubtitles: async () => subs });
 stub("src/vidlink/index.js", { getStreams: async () => [] });
+stub("src/vidy/index.js", { getStreams: async () => [] });
 stub("src/movienerds/index.js", { getStreams: async () => [] });
 stub("src/sweetfox/index.js", { getStreams: async () => [] });
 stub("src/cinejoy/index.js", { getStreams: async () => {
