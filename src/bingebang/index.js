@@ -126,7 +126,7 @@ async function getStreams(tmdbId, mediaType = "movie", season = 1, episode = 1, 
   if (type === "tv" && (!Number(season) || !Number(episode))) return [];
   let title = String(meta.title || "").trim();
   let year = meta.year;
-  if (!title && meta.imdbId && /^tt\\d+$/.test(meta.imdbId)) {
+  if (!title && meta.imdbId && /^tt\d+$/.test(meta.imdbId)) {
     try {
       const metaResponse = await request("https://v3-cinemeta.strem.io/meta/" + (type === "movie" ? "movie" : "series") + "/" + meta.imdbId + ".json", { accept: "application/json" }, 5000);
       const metaPayload = await metaResponse.json();
