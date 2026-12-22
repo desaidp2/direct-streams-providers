@@ -223,6 +223,7 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   // Stremio labels; server discovery, extraction, URLs and playback headers stay untouched.
   const isCinejoy = providerTag === "Cinejoy";
   const isMovy = providerTag === "Movy";
+  const isTorbox = providerTag === "Torbox";
   const cinejoyServer = isCinejoy
     ? String(s.name || "")
         .replace(/^Cinejoy\s*[-·]?\s*/i, "")
@@ -248,14 +249,22 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   const movyIcon = ({ miami: "🌴", boise: "🏔️", delhi: "🇮🇳" })[movyServerName.toLowerCase().split(/\s+/)[0]] || "🎬";
   const movyQualityIcon = /4K/i.test(qualityLabel) || Number.parseInt(qualityLabel, 10) >= 2160 ? "💎" : Number.parseInt(qualityLabel, 10) >= 1080 ? "⭐" : "🎥";
   const cinejoyDetails = `${serverIcon} ${serverName}  •  ${qualityIcon} ${qualityLabel}  •  🎞️ HLS`;
-  // Only Cinejoy's display labels change; URLs, headers, subtitles and playback stay intact.
-  const displayName = isCinejoy ? "🎬 Cinejoy" : isMovy ? "🎬 Movy" : "[DirectStreams] · " + (s.name || providerTag);
+  // Provider-specific presentation changes only Stremio labels; stream URLs, headers,
+  // subtitles and playback behavior remain untouched.
+  const torboxSourceName = String(s.name || "").replace(/^Torbox\\s*[-·|]?\\s*/i, "").trim();
+  const torboxQualityIcon = /4K|2160/i.test(qualityLabel) || Number.parseInt(qualityLabel, 10) >= 2160
+    ? "💎"
+    : Number.parseInt(qualityLabel, 10) >= 1080 ? "⭐" : "🎥";
+  const torboxDetails = `📦 ${torboxSourceName ? torboxSourceName.toUpperCase() + "  •  " : ""}TORBOX  •  ${torboxQualityIcon} ${qualityLabel}`;
+  const displayName = isCinejoy ? "🎬 Cinejoy" : isMovy ? "🎬 Movy" : isTorbox ? "🎬 Torbox" : "[DirectStreams] · " + (s.name || providerTag);
   const movyDetails = `${movyIcon} ${movyServerName.toUpperCase()}  •  ${movyQualityIcon} ${qualityLabel}  •  🎞️ HLS`;
   const displayTitle = isCinejoy && !s.externalUrl
     ? cinejoyDetails + subCount
     : isMovy && !s.externalUrl
       ? movyDetails + (String(s.title || "").match(/Hindi/i) ? "  •  🇮🇳 HINDI" : "") + subCount
-      : s.externalUrl ? (s.title || s.name || "Open external player") : (s.title || s.quality || "Stream") + " · " + directTag + subCount;
+      : isTorbox && !s.externalUrl
+        ? torboxDetails + subCount
+        : s.externalUrl ? (s.title || s.name || "Open external player") : (s.title || s.quality || "Stream") + " · " + directTag + subCount;
 
   const stream = {
     name: displayName,
