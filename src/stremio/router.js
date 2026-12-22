@@ -15,6 +15,7 @@ const pathModule = require("path");
 const { resolveTmdbId } = require("./id-resolver");
 const { toIso6392 } = require("./languages");
 const { getStreams: getMovyStreams, fetchSubtitles: fetchMovySubtitles } = require("../movy/index");
+const { getStreams: getTorboxStreams } = require("../torbox/index");
 const { getStreams: get7MoviesStreams } = require("../7movies/index");
 const { getStreams: getCinejoyStreams } = require("../cinejoy/index");
 const { getStreams: getFlyStreamStreams } = require("../flystream/index");
@@ -84,7 +85,7 @@ const MANIFEST = {
   id: "community.directstreamsproviders",
   version: "1.1.0",
   name: "DD-Sremio",
-  description: "CineJoy multi-server, all Movy regional/dubbed sources and 7Movies quality streams",
+  description: "Cinejoy, Movy and Torbox streaming sources.",
   resources: ["stream", "subtitles"],
   types: ["movie", "series"],
   idPrefixes: ["tt", "tmdb:"],
@@ -95,10 +96,11 @@ const MANIFEST = {
   },
 };
 
-// Cinejoy is the only active provider on the Movy test service.
+// Providers are queried in parallel and their results are returned in this display order.
 const PROVIDERS = [
   { tag: "Cinejoy", getStreams: getCinejoyStreams },
   { tag: "Movy", getStreams: getMovyStreams },
+  { tag: "Torbox", getStreams: getTorboxStreams },
 ];
 
 // Each provider gets this long; a late provider is dropped from the response instead of
@@ -110,6 +112,7 @@ const PROVIDER_DEADLINE_MS = envDeadline > 0 ? envDeadline : 22000;
 const envCinejoyDeadline = typeof process !== "undefined" && process.env ? parseInt(process.env.CINEJOY_PROVIDER_DEADLINE_MS || "", 10) : NaN;
 const CINEJOY_PROVIDER_DEADLINE_MS = envCinejoyDeadline > 0 ? envCinejoyDeadline : Math.max(PROVIDER_DEADLINE_MS, 70000);
 const MOVY_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.MOVY_PROVIDER_DEADLINE_MS || 30000));
+const TORBOX_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.TORBOX_PROVIDER_DEADLINE_MS || 22000));
 const SEVEN_MOVIES_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.SEVEN_MOVIES_PROVIDER_DEADLINE_MS || 18000));
 
 // Identical concurrent stream requests (players often fire the same one 2-3 times while the
@@ -298,7 +301,7 @@ async function resolveStreams(type, rawId, baseUrl) {
       PROVIDERS.map((p) =>
         withDeadline(
           p.getStreams(tmdbId, normType, season, episode),
-          p.tag === "Cinejoy" ? CINEJOY_PROVIDER_DEADLINE_MS : p.tag === "Movy" ? MOVY_PROVIDER_DEADLINE_MS : p.tag === "7Movies" ? SEVEN_MOVIES_PROVIDER_DEADLINE_MS : PROVIDER_DEADLINE_MS,
+          p.tag === "Cinejoy" ? CINEJOY_PROVIDER_DEADLINE_MS : p.tag === "Movy" ? MOVY_PROVIDER_DEADLINE_MS : p.tag === "Torbox" ? TORBOX_PROVIDER_DEADLINE_MS : p.tag === "7Movies" ? SEVEN_MOVIES_PROVIDER_DEADLINE_MS : PROVIDER_DEADLINE_MS,
           p.tag
         )
       )
