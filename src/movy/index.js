@@ -47,7 +47,7 @@ const ORIGINAL_AUDIO_SERVERS = [
 // 4.8 s live) no longer holds back a working server (Reno). Every listed server is checked, with
 // at most three requests in flight, so each region can contribute additional sources.
 // Worst case 19 endpoints (13 original + 6 dubbed/anime), one attempt each (site: retry 0).
-const PRIMARY_SERVERS = ORIGINAL_AUDIO_SERVERS.slice(0, 2);
+const PRIMARY_SERVERS = ORIGINAL_AUDIO_SERVERS.slice(0, 3);
 // Temporary test: query only Miami and Boise. Keep the fallback lists disabled during this test.
 const FALLBACK_SERVERS = [];
 const DUBBED_SERVERS = [];
