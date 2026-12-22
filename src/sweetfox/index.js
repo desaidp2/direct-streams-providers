@@ -133,16 +133,27 @@ async function getStreams(tmdbId, mediaType = "movie", season = 1, episode = 1, 
   const type = mediaType === "tv" || mediaType === "series" ? "tv" : "movie";
   if (type === "tv" && (!Number(season) || !Number(episode))) return [];
   try {
+    let title = String(meta.title || "").trim();
+    let year = meta.year;
+    if (!title && meta.imdbId && /^tt\\d+$/.test(meta.imdbId)) {
+      const metaResponse = await fetchJson("https://v3-cinemeta.strem.io/meta/" + (type === "movie" ? "movie" : "series") + "/" + meta.imdbId + ".json", {}, 5000);
+      title = String(metaResponse.meta?.name || metaResponse.meta?.title || "").trim();
+      year = year || Number(String(metaResponse.meta?.releaseInfo || "").slice(0, 4)) || undefined;
+    }
+    if (!title) {
+      console.warn("[SweetFox] No title metadata available for semantic search");
+      return [];
+    }
     const search = new URL("/api/semantic-search", BASE_URL);
-    search.searchParams.set("q", meta.title || String(id));
+    search.searchParams.set("q", title);
     const payload = await fetchJson(search.toString());
     if (!Array.isArray(payload.results)) throw new Error("67Movies semantic search returned no results array");
-    const wanted = normalizeTitle(meta.title || "");
+    const wanted = normalizeTitle(title);
     const match = payload.results.find(item => Number(item.id) === id
       && item.media_type === (type === "movie" ? "movie" : "tv")
       && (!wanted || normalizeTitle(item.title || item.name) === wanted)
-      && (type !== "movie" || !meta.year || !(item.release_date || item.first_air_date)
-        || Number(String(item.release_date || item.first_air_date).slice(0, 4)) === Number(meta.year)));
+      && (type !== "movie" || !year || !(item.release_date || item.first_air_date)
+        || Number(String(item.release_date || item.first_air_date).slice(0, 4)) === Number(year)));
     if (!match) return [];
     const watchPath = type === "movie" ? "/watch/movie/" + id : "/watch/tv/" + id + "/" + season + "/" + episode;
     const watch = await fetchText(new URL(watchPath, BASE_URL).toString());
