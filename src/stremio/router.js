@@ -373,7 +373,9 @@ async function resolveStreams(type, rawId, baseUrl) {
       if (!Array.isArray(list)) continue;
       // Torbox: group 4K, FHD, then HD; within each group sort known file sizes smallest first.
       if (PROVIDERS[i].tag === "Torbox") {
-        list.sort((a, b) => {
+        // Keep only 4K, FHD and HD (720p); omit lower-resolution and unclassified streams.
+        const eligible = list.filter((stream) => torboxQualityRank(stream) <= 2);
+        eligible.sort((a, b) => {
           const qualityDiff = torboxQualityRank(a) - torboxQualityRank(b);
           if (qualityDiff) return qualityDiff;
           const aSize = torboxSizeBytes(a);
@@ -382,6 +384,7 @@ async function resolveStreams(type, rawId, baseUrl) {
           if (bSize == null) return -1;
           return aSize - bSize;
         });
+        list.splice(0, list.length, ...eligible);
       }
       const resolvedList = await Promise.all(list.map(async (original) => {
         let s = original;
