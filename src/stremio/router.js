@@ -91,8 +91,8 @@ function injectCompanionUrl(code, url) {
 const MANIFEST = {
   id: "community.directstreamsproviders",
   version: "1.1.0",
-  name: "DD-Sremio",
-  description: "Cinejoy, Movy (4K only), VidLink, SweetFox, MovieNerds, Atlantic and Torbox streaming sources.",
+  name: "DD-Sremio 4K Lab",
+  description: "Isolated 4K source test: ShuttleTV and FlyStream. Additional FMHY candidates are being evaluated.",
   resources: ["stream", "subtitles"],
   types: ["movie", "series"],
   idPrefixes: ["tt", "tmdb:"],
@@ -105,13 +105,8 @@ const MANIFEST = {
 
 // Providers are queried in parallel and their results are returned in this display order.
 const PROVIDERS = [
-  { tag: "Cinejoy", getStreams: getCinejoyStreams },
-  { tag: "Movy", getStreams: getMovyStreams },
-  { tag: "VidLink", getStreams: getVidlinkStreams },
-  { tag: "SweetFox", getStreams: getSweetFoxStreams },
-  { tag: "MovieNerds", getStreams: getMovieNerdsStreams },
-  { tag: "Atlantic", getStreams: getAtlanticStreams },
-  { tag: "Torbox", getStreams: getTorboxStreams },
+  { tag: "ShuttleTV", getStreams: getShuttleTvStreams },
+  { tag: "FlyStream", getStreams: getFlyStreamStreams },
 ];
 
 // Each provider gets this long; a late provider is dropped from the response instead of
