@@ -31,11 +31,19 @@ async function getStreams(tmdbId, type = "movie", season = 1, episode = 1, opts 
   if (!Number.isSafeInteger(media.tmdbId) || media.tmdbId <= 0) return [];
   const headers = { Origin: BASE, Referer: BASE + "/" };
   try {
+    const imdbId = opts && opts.imdbId;
+    let expectedTitle = "";
+    let expectedYear = 0;
+    if (/^tt\d{1,10}$/.test(imdbId || "")) {
+      const meta = await getJson("https://cinemeta-live.strem.io/meta/" + (media.type === "tv" ? "series" : "movie") + "/" + imdbId + ".json", {}, 7000);
+      expectedTitle = meta && meta.meta && (meta.meta.name || meta.meta.title) || "";
+      expectedYear = Number(String(meta && meta.meta && meta.meta.year || "").slice(0, 4)) || 0;
+    }
     const catalogPath = media.type === "movie" ? "/movie/" + media.tmdbId : "/tv/" + media.tmdbId;
     const entry = await getJson(CATALOG + catalogPath + "?language=en", headers, 9000);
     const actualTitle = entry.title || entry.name;
-    if (!actualTitle || norm(actualTitle) !== norm(arguments[4]?.title || actualTitle)) return [];
-    if (media.type === "movie" && arguments[4]?.year && entry.release_date && entry.release_date.slice(0, 4) !== String(arguments[4].year)) return [];
+    if (!actualTitle || (expectedTitle && norm(actualTitle) !== norm(expectedTitle))) return [];
+    if (media.type === "movie" && expectedYear && entry.release_date && entry.release_date.slice(0, 4) !== String(expectedYear)) return [];
     if (media.type === "tv") {
       const seasonData = await getJson(CATALOG + "/tv/" + media.tmdbId + "/season/" + media.season + "?language=en", headers, 9000);
       if (!Array.isArray(seasonData.episodes) || !seasonData.episodes.some(ep => Number(ep.episode_number) === media.episode)) return [];
