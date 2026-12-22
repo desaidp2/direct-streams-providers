@@ -280,6 +280,7 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   const isMovy = providerTag === "Movy";
   const isTorbox = providerTag === "Torbox";
   const isVidLink = providerTag === "VidLink";
+  const isMovieNerds = providerTag === "MovieNerds";
   const cinejoyServer = isCinejoy
     ? String(s.name || "")
         .replace(/^Cinejoy\s*[-·]?\s*/i, "")
@@ -320,16 +321,22 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
     : /720|\\bHD\\b|576|480|360/i.test(torboxQualityText) ? "🎥" : "📺";
   const torboxSizeLabel = formatTorboxSize(torboxSizeBytes(s));
   const torboxDetails = `${torboxSourceName ? torboxSourceName.toUpperCase() + "  •  " : ""}TORBOX  •  ${torboxQualityIcon} ${qualityLabel}${torboxSizeLabel ? "  •  📦 " + torboxSizeLabel : ""}`;
-  const displayName = isCinejoy ? "🎬 Cinejoy" : isVidLink ? "🎬 VidLink" : isMovy ? "🎬 Movy" : isTorbox ? "🎬 Torbox" : "[DirectStreams] · " + (s.name || providerTag);
+  const displayName = isCinejoy ? "🎬 Cinejoy" : isVidLink ? "🎬 VidLink" : isMovy ? "🎬 Movy" : isMovieNerds ? "🎬 MovieNerds" : isTorbox ? "🎬 Torbox" : "[DirectStreams] · " + (s.name || providerTag);
   const movyDetails = `${movyIcon} ${movyServerName.toUpperCase()}  •  ${movyQualityIcon} ${qualityLabel}  •  🎞️ HLS`;
   const vidlinkQualityIcon = /4K|2160|1440/i.test(qualityLabel) ? "💎"
     : /1080|FHD/i.test(qualityLabel) ? "⭐" : "🎥";
+  const movieNerdsQualityIcon = /4K|2160|1440/i.test(qualityLabel) ? "💎"
+    : /1080|FHD/i.test(qualityLabel) ? "⭐" : "🎥";
+  const movieNerdsSource = String(s.name || "").replace(/^MovieNerds\s*[-·|]?\s*/i, "").trim();
+  const movieNerdsDetails = `🧠 ${movieNerdsSource ? movieNerdsSource.toUpperCase() + "  •  " : ""}MOVIENERDS  •  ${movieNerdsQualityIcon} ${qualityLabel}  •  🎞️ HLS`;
   const displayTitle = isCinejoy && !s.externalUrl
     ? cinejoyDetails + subCount
     : isVidLink && !s.externalUrl
       ? `🔗 VIDLINK  •  ${vidlinkQualityIcon} ${qualityLabel}` + subCount
-      : isMovy && !s.externalUrl
-        ? movyDetails + (String(s.title || "").match(/Hindi/i) ? "  •  🇮🇳 HINDI" : "") + subCount
+      : isMovieNerds && !s.externalUrl
+        ? movieNerdsDetails + subCount
+        : isMovy && !s.externalUrl
+          ? movyDetails + (String(s.title || "").match(/Hindi/i) ? "  •  🇮🇳 HINDI" : "") + subCount
         : isTorbox && !s.externalUrl
           ? torboxDetails + subCount
           : s.externalUrl ? (s.title || s.name || "Open external player") : (s.title || s.quality || "Stream") + " · " + directTag + subCount;
