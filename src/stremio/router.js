@@ -239,20 +239,13 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   ].filter(Boolean);
   const resolutionLabel = s.resolution ? String(s.resolution).toUpperCase() : "";
   const qualityLabel = s.quality ? String(s.quality).toUpperCase() : "AUTO";
-  const cinejoyDetails = [
-    `💊 ${qualityLabel}` ,
-    ...metadataPills,
-    "🎞 HLS",
-    "⚡ DIRECT",
-    "🟢 HTTP",
-  ].join("  •  ");
-  // Cinejoy supplies its complete branded labels; do not replace them with the
-  // legacy Matrix-style wrapper or the pirate name/title never reaches Stremio.
+  const cinejoyDetails = `${serverIcon} ${serverName}  •  ${qualityIcon} ${qualityLabel}  •  🎞️ HLS`;
+  // Only Cinejoy's display labels change; URLs, headers, subtitles and playback stay intact.
   const displayName = isCinejoy
-    ? String(s.name || ("Cinejoy · " + (cinejoyServer || "SERVER")))
+    ? "🎬 Cinejoy"
     : "[DirectStreams] · " + (s.name || providerTag);
   const displayTitle = isCinejoy && !s.externalUrl
-    ? String(s.title || s.quality || "Cinejoy stream")
+    ? cinejoyDetails + subCount
     : s.externalUrl ? (s.title || s.name || "Open external player") : (s.title || s.quality || "Stream") + " · " + directTag + subCount;
 
   const stream = {
