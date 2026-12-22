@@ -48,7 +48,7 @@ const ORIGINAL_AUDIO_SERVERS = [
 // at most three requests in flight, so each region can contribute additional sources.
 // Worst case 19 endpoints (13 original + 6 dubbed/anime), one attempt each (site: retry 0).
 const PRIMARY_SERVERS = ORIGINAL_AUDIO_SERVERS.slice(0, 2);
-// Temporary test: query only Miami, Boise, and Delhi. Restore the fallback lists after testing.
+// Temporary test: query only Miami and Boise. Keep the fallback lists disabled during this test.
 const FALLBACK_SERVERS = [];
 const DUBBED_SERVERS = [];
 const FALLBACK_CONCURRENCY = 3;
@@ -383,39 +383,25 @@ async function getStreams(tmdbId, mediaType, season, episode, opts) {
       const payload = await fetchServerSources(server, params, cleanId, timeoutMs);
       return payload;
     };
-    // Delhi is a Hindi-dubbed option, not a replacement for the original-audio servers.
-    // Query it alongside Miami/Boise so it is not starved by the longer fallback sweep.
-    const [primary, delhiResult] = await Promise.all([
-      Promise.all(PRIMARY_SERVERS.map(async (server) => {
-        const remaining = left();
-        if (remaining < MIN_BATCH_MS || state.rateLimited) return null;
-        try {
-          return { server, payload: await ask(server, Math.min(requestTimeoutMs, remaining)) };
-        } catch (err) {
-          noteFailure(err);
-          return null;
-        }
-      })),
-      (async () => {
-        const remaining = left();
-        if (remaining < MIN_BATCH_MS || state.rateLimited) return null;
-        try {
-          return await ask("delhi", Math.min(requestTimeoutMs, remaining));
-        } catch (err) {
-          noteFailure(err);
-          return null;
-        }
-      })(),
-    ]);
+    // Test only the two servers the site marks as potentially 4K: Miami and Boise.
+    const primary = await Promise.all(PRIMARY_SERVERS.map(async (server) => {
+      const remaining = left();
+      if (remaining < MIN_BATCH_MS || state.rateLimited) return null;
+      try {
+        return { server, payload: await ask(server, Math.min(requestTimeoutMs, remaining)) };
+      } catch (err) {
+        noteFailure(err);
+        return null;
+      }
+    }));
     for (const result of primary) {
       if (result && result.payload) collect(result.payload, result.server);
     }
-    if (delhiResult) collect(delhiResult, "delhi");
 
     if (!state.rateLimited && left() >= MIN_BATCH_MS) {
       await walkFallback(FALLBACK_SERVERS, ask, { requestTimeoutMs, left, collect, state, noteFailure });
     }
-    // Query all dubbed-language/anime servers as well; Delhi was already queried with the primaries.
+    // Dubbed-language/anime servers remain disabled during the two-server test.
     if (!state.rateLimited && left() >= MIN_BATCH_MS) {
       await walkFallback(DUBBED_SERVERS, ask, { requestTimeoutMs, left, collect, state, noteFailure });
     }
