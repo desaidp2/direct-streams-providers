@@ -76,7 +76,7 @@ async function getStreams(tmdbId, mediaType = "movie", season = 1, episode = 1, 
           const u = new URL(id + (type === "tv" ? "/" + season + "/" + episode : ""), m[2]);
           if (u.pathname === expectedPath) players.set(u.href, u);
         }
-        const ternary = /"(vidlove|cinezo)"===[\w$]+\?[\w$]+\?"(https:\/\/[^"]+\/tv\/)"\.concat\([^:]*:"(https:\/\/[^"]+\/movie\/)"/g;
+        const ternary = /"(vidlove|cinezo|vidbolt)"===[\w$]+\?[\w$]+\?"(https:\/\/[^"]+\/tv\/)"\.concat\([^:]*:"(https:\/\/[^"]+\/movie\/)"/g;
         for (const m of js.matchAll(ternary)) {
           const prefix = type === "movie" ? m[3] : m[2];
           const u = new URL(id + (type === "tv" ? "/" + season + "/" + episode : ""), prefix);
