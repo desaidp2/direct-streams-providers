@@ -14,7 +14,7 @@ const fs = require("fs");
 const pathModule = require("path");
 const { resolveTmdbId } = require("./id-resolver");
 const { toIso6392 } = require("./languages");
-const { getStreams: getMovyStreams, fetchSubtitles: fetchMovySubtitles } = require("../movy/index");
+const { fetchSubtitles: fetchMovySubtitles } = require("../movy/index");
 const { getStreams: getTorboxStreams } = require("../torbox/index");
 const { getStreams: getVidlinkStreams } = require("../vidlink/index");
 const { getStreams: get7MoviesStreams } = require("../7movies/index");
@@ -92,7 +92,7 @@ const MANIFEST = {
   id: "community.directstreamsproviders",
   version: "1.1.0",
   name: "DD-Sremio",
-  description: "Cinejoy, Movy (4K only), VidLink, SweetFox, MovieNerds, Atlantic and Torbox streaming sources.",
+  description: "Cinejoy, VidLink, SweetFox, MovieNerds, Atlantic and Torbox streaming sources.",
   resources: ["stream", "subtitles"],
   types: ["movie", "series"],
   idPrefixes: ["tt", "tmdb:"],
@@ -106,7 +106,6 @@ const MANIFEST = {
 // Providers are queried in parallel and their results are returned in this display order.
 const PROVIDERS = [
   { tag: "Cinejoy", getStreams: getCinejoyStreams },
-  { tag: "Movy", getStreams: getMovyStreams },
   { tag: "VidLink", getStreams: getVidlinkStreams },
   { tag: "SweetFox", getStreams: getSweetFoxStreams },
   { tag: "MovieNerds", getStreams: getMovieNerdsStreams },
@@ -122,7 +121,6 @@ const envDeadline =
 const PROVIDER_DEADLINE_MS = envDeadline > 0 ? envDeadline : 22000;
 const envCinejoyDeadline = typeof process !== "undefined" && process.env ? parseInt(process.env.CINEJOY_PROVIDER_DEADLINE_MS || "", 10) : NaN;
 const CINEJOY_PROVIDER_DEADLINE_MS = envCinejoyDeadline > 0 ? envCinejoyDeadline : Math.max(PROVIDER_DEADLINE_MS, 70000);
-const MOVY_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.MOVY_PROVIDER_DEADLINE_MS || 30000));
 const TORBOX_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.TORBOX_PROVIDER_DEADLINE_MS || 22000));
 const VIDLINK_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.VIDLINK_PROVIDER_DEADLINE_MS || 18000));
 const MOVIENERDS_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.MOVIENERDS_PROVIDER_DEADLINE_MS || 22000));
@@ -411,7 +409,7 @@ async function resolveStreams(type, rawId, baseUrl) {
             : p.tag === "MovieNerds" || p.tag === "SweetFox" || p.tag === "Atlantic" || p.tag === "ArrowTV"
               ? p.getStreams(tmdbId, normType, season, episode, { imdbId })
               : p.getStreams(tmdbId, normType, season, episode),
-          p.tag === "Cinejoy" ? CINEJOY_PROVIDER_DEADLINE_MS : p.tag === "VidLink" ? VIDLINK_PROVIDER_DEADLINE_MS : p.tag === "Movy" ? MOVY_PROVIDER_DEADLINE_MS : p.tag === "SweetFox" ? SWEETFOX_PROVIDER_DEADLINE_MS : p.tag === "MovieNerds" ? MOVIENERDS_PROVIDER_DEADLINE_MS : p.tag === "ArrowTV" ? ARROWTV_PROVIDER_DEADLINE_MS : p.tag === "Vidy" ? VIDY_PROVIDER_DEADLINE_MS : p.tag === "Torbox" ? TORBOX_PROVIDER_DEADLINE_MS : p.tag === "7Movies" ? SEVEN_MOVIES_PROVIDER_DEADLINE_MS : p.tag === "ShuttleTV" ? Math.max(10000, Number(process.env.SHUTTLETV_PROVIDER_DEADLINE_MS || 18000)) : PROVIDER_DEADLINE_MS,
+          p.tag === "Cinejoy" ? CINEJOY_PROVIDER_DEADLINE_MS : p.tag === "VidLink" ? VIDLINK_PROVIDER_DEADLINE_MS : p.tag === "SweetFox" ? SWEETFOX_PROVIDER_DEADLINE_MS : p.tag === "MovieNerds" ? MOVIENERDS_PROVIDER_DEADLINE_MS : p.tag === "ArrowTV" ? ARROWTV_PROVIDER_DEADLINE_MS : p.tag === "Vidy" ? VIDY_PROVIDER_DEADLINE_MS : p.tag === "Torbox" ? TORBOX_PROVIDER_DEADLINE_MS : p.tag === "7Movies" ? SEVEN_MOVIES_PROVIDER_DEADLINE_MS : p.tag === "ShuttleTV" ? Math.max(10000, Number(process.env.SHUTTLETV_PROVIDER_DEADLINE_MS || 18000)) : PROVIDER_DEADLINE_MS,
           p.tag
         )
       )
