@@ -217,7 +217,7 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   const directTag = "⚡ Direct CDN (No Debrid)";
   // Matrix-style presentation is deliberately limited to Cinejoy. This changes only
   // Stremio labels; server discovery, extraction, URLs and playback headers stay untouched.
-  const isCinejoy = false; // Use the shared default Stremio formatter for Cinejoy too.
+  const isCinejoy = providerTag === "Cinejoy";
   const cinejoyServer = isCinejoy
     ? String(s.name || "")
         .replace(/^Cinejoy\s*[-·]?\s*/i, "")
@@ -227,6 +227,9 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
     : "";
   const mediaIcon = /^S\d+E\d+/i.test(s.title || "") ? "📺" : "🎬";
   const cinejoyTitle = String(s.title || s.quality || "STREAM");
+  const serverName = cinejoyTitle.split(/\\s*[•·]\\s*/)[0].trim();
+  const serverIcon = ({ light: "🔥", nebula: "🌌", polaris: "⚡", lisbon: "🌅", sirius: "🌠" })[serverName.toLowerCase()] || "🎬";
+  const qualityIcon = Number.parseInt(s.quality, 10) >= 2160 ? "💎" : Number.parseInt(s.quality, 10) >= 1080 ? "⭐" : "🎥";
   const metadataPills = [
     s.encode ? `🟢 ${String(s.encode).toUpperCase()}` : "",
     Array.isArray(s.visualTags) && s.visualTags.length ? `🌈 ${s.visualTags.join(" ✨ ")}` : "",
