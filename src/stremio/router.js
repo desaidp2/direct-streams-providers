@@ -22,6 +22,7 @@ const { getStreams: getCinejoyStreams } = require("../cinejoy/index");
 const { getStreams: getSweetFoxStreams } = require("../sweetfox/index");
 const { getStreams: getMovieNerdsStreams } = require("../movienerds/index");
 const { getStreams: getAtlanticStreams } = require("../atlantic/index");
+const { getStreams: getArrowTvStreams } = require("../arrowtv/index");
 const { getStreams: getFlyStreamStreams } = require("../flystream/index");
 const { CORS_HEADERS } = require("./http-constants");
 const { handleSubtitleProxy } = require("./subtitle-proxy");
@@ -89,7 +90,7 @@ const MANIFEST = {
   id: "community.directstreamsproviders",
   version: "1.1.0",
   name: "DD-Sremio",
-  description: "Cinejoy, VidLink, Movy, SweetFox, MovieNerds, Atlantic and Torbox streaming sources.",
+  description: "Cinejoy, VidLink, Movy, SweetFox, MovieNerds, Atlantic, ArrowTV and Torbox streaming sources.",
   resources: ["stream", "subtitles"],
   types: ["movie", "series"],
   idPrefixes: ["tt", "tmdb:"],
@@ -108,6 +109,7 @@ const PROVIDERS = [
   { tag: "SweetFox", getStreams: getSweetFoxStreams },
   { tag: "MovieNerds", getStreams: getMovieNerdsStreams },
   { tag: "Atlantic", getStreams: getAtlanticStreams },
+  { tag: "ArrowTV", getStreams: getArrowTvStreams },
   { tag: "Torbox", getStreams: getTorboxStreams },
 ];
 
@@ -124,6 +126,7 @@ const TORBOX_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(proces
 const VIDLINK_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.VIDLINK_PROVIDER_DEADLINE_MS || 18000));
 const MOVIENERDS_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.MOVIENERDS_PROVIDER_DEADLINE_MS || 22000));
 const SWEETFOX_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.SWEETFOX_PROVIDER_DEADLINE_MS || 30000));
+const ARROWTV_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.ARROWTV_PROVIDER_DEADLINE_MS || 30000));
 const SEVEN_MOVIES_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.SEVEN_MOVIES_PROVIDER_DEADLINE_MS || 18000));
 
 // Identical concurrent stream requests (players often fire the same one 2-3 times while the
@@ -283,6 +286,7 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   const isTorbox = providerTag === "Torbox";
   const isVidLink = providerTag === "VidLink";
   const isMovieNerds = providerTag === "MovieNerds";\n  const isAtlantic = providerTag === "Atlantic";
+  const isArrowTV = providerTag === "ArrowTV";
   const cinejoyServer = isCinejoy
     ? String(s.name || "")
         .replace(/^Cinejoy\s*[-·]?\s*/i, "")
@@ -323,7 +327,7 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
     : /720|\\bHD\\b|576|480|360/i.test(torboxQualityText) ? "🎥" : "📺";
   const torboxSizeLabel = formatTorboxSize(torboxSizeBytes(s));
   const torboxDetails = `${torboxSourceName ? torboxSourceName.toUpperCase() + "  •  " : ""}TORBOX  •  ${torboxQualityIcon} ${qualityLabel}${torboxSizeLabel ? "  •  📦 " + torboxSizeLabel : ""}`;
-  const displayName = isCinejoy ? "🎬 Cinejoy" : isVidLink ? "🎬 VidLink" : isMovy ? "🎬 Movy" : isMovieNerds ? "🎬 MovieNerds" : isAtlantic ? "🌊 Atlantic" : isTorbox ? "🎬 Torbox" : "[DirectStreams] · " + (s.name || providerTag);
+  const displayName = isCinejoy ? "🎬 Cinejoy" : isVidLink ? "🎬 VidLink" : isMovy ? "🎬 Movy" : isMovieNerds ? "🎬 MovieNerds" : isAtlantic ? "🌊 Atlantic" : isArrowTV ? "🏹 ArrowTV" : isTorbox ? "🎬 Torbox" : "[DirectStreams] · " + (s.name || providerTag);
   const movyDetails = `${movyIcon} ${movyServerName.toUpperCase()}  •  ${movyQualityIcon} ${qualityLabel}  •  🎞️ HLS`;
   const vidlinkQualityIcon = /4K|2160|1440/i.test(qualityLabel) ? "💎"
     : /1080|FHD/i.test(qualityLabel) ? "⭐" : "🎥";
@@ -331,6 +335,8 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
     : /1080|FHD/i.test(qualityLabel) ? "⭐" : "🎥";
   const movieNerdsSource = String(s.name || "").replace(/^MovieNerds\s*[-·|]?\s*/i, "").trim();
   const movieNerdsDetails = `🧠 ${movieNerdsSource ? movieNerdsSource.toUpperCase() + "  •  " : ""}MOVIENERDS  •  ${movieNerdsQualityIcon} ${qualityLabel}  •  🎞️ HLS`;\n  const atlanticServer = String(s.name || "").replace(/^Atlantic\\s*[-·|]?\\s*/i, "").trim();\n  const atlanticDetails = `🌊 ${atlanticServer ? atlanticServer.toUpperCase() + "  •  " : ""}ATLANTIC  •  🎞️ HLS`;
+  const arrowServer = String(s.name || "").replace(/^ArrowTV\\s*[-·|]?\\s*/i, "").trim();
+  const arrowDetails = `🏹 ${arrowServer ? arrowServer.toUpperCase() + "  •  " : ""}ARROWTv  •  ${movieNerdsQualityIcon} ${qualityLabel}  •  🎞️ HLS`;
   const displayTitle = isCinejoy && !s.externalUrl
     ? cinejoyDetails + subCount
     : isVidLink && !s.externalUrl
@@ -389,10 +395,10 @@ async function resolveStreams(type, rawId, baseUrl) {
         withDeadline(
           p.tag === "Torbox"
             ? p.getStreams(tmdbId, normType, season, episode, imdbId)
-            : p.tag === "MovieNerds" || p.tag === "SweetFox" || p.tag === "Atlantic"
+            : p.tag === "MovieNerds" || p.tag === "SweetFox" || p.tag === "Atlantic" || p.tag === "ArrowTV"
               ? p.getStreams(tmdbId, normType, season, episode, { imdbId })
               : p.getStreams(tmdbId, normType, season, episode),
-          p.tag === "Cinejoy" ? CINEJOY_PROVIDER_DEADLINE_MS : p.tag === "VidLink" ? VIDLINK_PROVIDER_DEADLINE_MS : p.tag === "Movy" ? MOVY_PROVIDER_DEADLINE_MS : p.tag === "SweetFox" ? SWEETFOX_PROVIDER_DEADLINE_MS : p.tag === "MovieNerds" ? MOVIENERDS_PROVIDER_DEADLINE_MS : p.tag === "Torbox" ? TORBOX_PROVIDER_DEADLINE_MS : p.tag === "7Movies" ? SEVEN_MOVIES_PROVIDER_DEADLINE_MS : PROVIDER_DEADLINE_MS,
+          p.tag === "Cinejoy" ? CINEJOY_PROVIDER_DEADLINE_MS : p.tag === "VidLink" ? VIDLINK_PROVIDER_DEADLINE_MS : p.tag === "Movy" ? MOVY_PROVIDER_DEADLINE_MS : p.tag === "SweetFox" ? SWEETFOX_PROVIDER_DEADLINE_MS : p.tag === "MovieNerds" ? MOVIENERDS_PROVIDER_DEADLINE_MS : p.tag === "ArrowTV" ? ARROWTV_PROVIDER_DEADLINE_MS : p.tag === "Torbox" ? TORBOX_PROVIDER_DEADLINE_MS : p.tag === "7Movies" ? SEVEN_MOVIES_PROVIDER_DEADLINE_MS : PROVIDER_DEADLINE_MS,
           p.tag
         )
       )
