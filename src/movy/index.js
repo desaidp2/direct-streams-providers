@@ -48,8 +48,9 @@ const ORIGINAL_AUDIO_SERVERS = [
 // at most three requests in flight, so each region can contribute additional sources.
 // Worst case 19 endpoints (13 original + 6 dubbed/anime), one attempt each (site: retry 0).
 const PRIMARY_SERVERS = ORIGINAL_AUDIO_SERVERS.slice(0, 2);
-const FALLBACK_SERVERS = ORIGINAL_AUDIO_SERVERS.slice(2);
-const DUBBED_SERVERS = ["munich", "berlin", "paris", "cancun", "anikoto"];
+// Temporary test: query only Miami, Boise, and Delhi. Restore the fallback lists after testing.
+const FALLBACK_SERVERS = [];
+const DUBBED_SERVERS = [];
 const FALLBACK_CONCURRENCY = 3;
 const FOUND_GRACE_MS = 300;
 const MASTER_PEEK_MS = 1500;
