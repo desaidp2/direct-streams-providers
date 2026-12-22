@@ -302,15 +302,11 @@ async function labelAutoRow(row, timeoutMs) {
     if (!variants.length) return;
     const top = qualityLabel(String(Math.max.apply(null, variants.map((v) => v.height))));
     const prefix = row.title.replace(/ - (?:Auto(?: \(.*\))?|Unknown(?: \(.*\))?) HLS$/, "");
-    if (variants.length === 1) {
-      row.quality = top;
-      row.name = row.name.replace(/ - (?:Auto|Unknown(?: \(.*\))?)$/, " - " + top);
-      row.title = prefix + " - " + top + " HLS";
-    } else {
-      row.quality = "Auto";
-      row.name = row.name.replace(/ - (?:Auto|Unknown(?: \(.*\))?)$/, " - Auto (up to " + top + ")");
-      row.title = prefix + " - Auto (up to " + top + ") HLS";
-    }
+    // Keep master-playlist streams when they contain a supported tier. Label by the
+    // highest available variant so the Movy quality filter does not discard them as Auto.
+    row.quality = top;
+    row.name = row.name.replace(/ - (?:Auto|Unknown(?: \(.*\))?)$/, " - " + top);
+    row.title = prefix + " - " + top + " HLS";
   } catch (_) {
     // unreadable master: keep "Auto"
   }
