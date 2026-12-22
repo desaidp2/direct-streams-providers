@@ -290,7 +290,7 @@ async function resolveStreams(type, rawId, baseUrl) {
   try {
     const normType = type === "series" || type === "tv" ? "tv" : "movie";
     const { season, episode } = parseIdParams(rawId);
-    const imdbId = /^tt\\d{1,10}(?::|$)/.test(rawId) ? rawId.split(":")[0] : "";
+    const imdbId = /^tt\d{1,10}(?::|$)/.test(rawId) ? rawId.split(":")[0] : "";
     const tmdbId = await resolveTmdbId(rawId, normType);
 
     if (!tmdbId) {
