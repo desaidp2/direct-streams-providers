@@ -16,6 +16,7 @@ const { resolveTmdbId } = require("./id-resolver");
 const { toIso6392 } = require("./languages");
 const { getStreams: getMovyStreams, fetchSubtitles: fetchMovySubtitles } = require("../movy/index");
 const { getStreams: getTorboxStreams } = require("../torbox/index");
+const { getStreams: getVidlinkStreams } = require("../vidlink/index");
 const { getStreams: get7MoviesStreams } = require("../7movies/index");
 const { getStreams: getCinejoyStreams } = require("../cinejoy/index");
 const { getStreams: getFlyStreamStreams } = require("../flystream/index");
@@ -85,7 +86,7 @@ const MANIFEST = {
   id: "community.directstreamsproviders",
   version: "1.1.0",
   name: "DD-Sremio",
-  description: "Cinejoy, Movy and Torbox streaming sources.",
+  description: "Cinejoy, VidLink, Movy and Torbox streaming sources.",
   resources: ["stream", "subtitles"],
   types: ["movie", "series"],
   idPrefixes: ["tt", "tmdb:"],
@@ -99,6 +100,7 @@ const MANIFEST = {
 // Providers are queried in parallel and their results are returned in this display order.
 const PROVIDERS = [
   { tag: "Cinejoy", getStreams: getCinejoyStreams },
+  { tag: "VidLink", getStreams: getVidlinkStreams },
   { tag: "Movy", getStreams: getMovyStreams },
   { tag: "Torbox", getStreams: getTorboxStreams },
 ];
@@ -113,6 +115,7 @@ const envCinejoyDeadline = typeof process !== "undefined" && process.env ? parse
 const CINEJOY_PROVIDER_DEADLINE_MS = envCinejoyDeadline > 0 ? envCinejoyDeadline : Math.max(PROVIDER_DEADLINE_MS, 70000);
 const MOVY_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.MOVY_PROVIDER_DEADLINE_MS || 30000));
 const TORBOX_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.TORBOX_PROVIDER_DEADLINE_MS || 22000));
+const VIDLINK_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.VIDLINK_PROVIDER_DEADLINE_MS || 18000));
 const SEVEN_MOVIES_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.SEVEN_MOVIES_PROVIDER_DEADLINE_MS || 18000));
 
 // Identical concurrent stream requests (players often fire the same one 2-3 times while the
@@ -270,6 +273,7 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   const isCinejoy = providerTag === "Cinejoy";
   const isMovy = providerTag === "Movy";
   const isTorbox = providerTag === "Torbox";
+  const isVidLink = providerTag === "VidLink";
   const cinejoyServer = isCinejoy
     ? String(s.name || "")
         .replace(/^Cinejoy\s*[-·]?\s*/i, "")
@@ -310,7 +314,7 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
     : /720|\\bHD\\b|576|480|360/i.test(torboxQualityText) ? "🎥" : "📺";
   const torboxSizeLabel = formatTorboxSize(torboxSizeBytes(s));
   const torboxDetails = `${torboxSourceName ? torboxSourceName.toUpperCase() + "  •  " : ""}TORBOX  •  ${torboxQualityIcon} ${qualityLabel}${torboxSizeLabel ? "  •  📦 " + torboxSizeLabel : ""}`;
-  const displayName = isCinejoy ? "🎬 Cinejoy" : isMovy ? "🎬 Movy" : isTorbox ? "🎬 Torbox" : "[DirectStreams] · " + (s.name || providerTag);
+  const displayName = isCinejoy ? "🎬 Cinejoy" : isVidLink ? "🎬 VidLink" : isMovy ? "🎬 Movy" : isTorbox ? "🎬 Torbox" : "[DirectStreams] · " + (s.name || providerTag);
   const movyDetails = `${movyIcon} ${movyServerName.toUpperCase()}  •  ${movyQualityIcon} ${qualityLabel}  •  🎞️ HLS`;
   const displayTitle = isCinejoy && !s.externalUrl
     ? cinejoyDetails + subCount
@@ -367,7 +371,7 @@ async function resolveStreams(type, rawId, baseUrl) {
           p.tag === "Torbox"
             ? p.getStreams(tmdbId, normType, season, episode, imdbId)
             : p.getStreams(tmdbId, normType, season, episode),
-          p.tag === "Cinejoy" ? CINEJOY_PROVIDER_DEADLINE_MS : p.tag === "Movy" ? MOVY_PROVIDER_DEADLINE_MS : p.tag === "Torbox" ? TORBOX_PROVIDER_DEADLINE_MS : p.tag === "7Movies" ? SEVEN_MOVIES_PROVIDER_DEADLINE_MS : PROVIDER_DEADLINE_MS,
+          p.tag === "Cinejoy" ? CINEJOY_PROVIDER_DEADLINE_MS : p.tag === "VidLink" ? VIDLINK_PROVIDER_DEADLINE_MS : p.tag === "Movy" ? MOVY_PROVIDER_DEADLINE_MS : p.tag === "Torbox" ? TORBOX_PROVIDER_DEADLINE_MS : p.tag === "7Movies" ? SEVEN_MOVIES_PROVIDER_DEADLINE_MS : PROVIDER_DEADLINE_MS,
           p.tag
         )
       )
