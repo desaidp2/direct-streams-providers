@@ -104,10 +104,7 @@ const MANIFEST = {
 };
 
 // Providers are queried in parallel and their results are returned in this display order.
-const PROVIDERS = [
-  { tag: "ShuttleTV", getStreams: getShuttleTvStreams },
-  { tag: "FlyStream", getStreams: getFlyStreamStreams },
-];
+const PROVIDERS = []; // ShuttleTV and FlyStream disabled: hosted upstream requests are failing.
 
 // Each provider gets this long; a late provider is dropped from the response instead of
 // holding it open. Response time is bounded by max(deadline), not by the slowest upstream.
