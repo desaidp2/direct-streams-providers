@@ -19,6 +19,8 @@ const { getStreams: getTorboxStreams } = require("../torbox/index");
 const { getStreams: getVidlinkStreams } = require("../vidlink/index");
 const { getStreams: get7MoviesStreams } = require("../7movies/index");
 const { getStreams: getCinejoyStreams } = require("../cinejoy/index");
+const { getStreams: getSweetFoxStreams } = require("../sweetfox/index");
+const { getStreams: getBingeBangStreams } = require("../bingebang/index");
 const { getStreams: getFlyStreamStreams } = require("../flystream/index");
 const { CORS_HEADERS } = require("./http-constants");
 const { handleSubtitleProxy } = require("./subtitle-proxy");
@@ -86,7 +88,7 @@ const MANIFEST = {
   id: "community.directstreamsproviders",
   version: "1.1.0",
   name: "DD-Sremio",
-  description: "Cinejoy, VidLink, Movy and Torbox streaming sources.",
+  description: "Cinejoy, VidLink, Movy, SweetFox, BingeBang and Torbox streaming sources.",
   resources: ["stream", "subtitles"],
   types: ["movie", "series"],
   idPrefixes: ["tt", "tmdb:"],
@@ -102,6 +104,8 @@ const PROVIDERS = [
   { tag: "Cinejoy", getStreams: getCinejoyStreams },
   { tag: "VidLink", getStreams: getVidlinkStreams },
   { tag: "Movy", getStreams: getMovyStreams },
+  { tag: "SweetFox", getStreams: getSweetFoxStreams },
+  { tag: "BingeBang", getStreams: getBingeBangStreams },
   { tag: "Torbox", getStreams: getTorboxStreams },
 ];
 
@@ -116,6 +120,8 @@ const CINEJOY_PROVIDER_DEADLINE_MS = envCinejoyDeadline > 0 ? envCinejoyDeadline
 const MOVY_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.MOVY_PROVIDER_DEADLINE_MS || 30000));
 const TORBOX_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.TORBOX_PROVIDER_DEADLINE_MS || 22000));
 const VIDLINK_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.VIDLINK_PROVIDER_DEADLINE_MS || 18000));
+const SWEETFOX_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.SWEETFOX_PROVIDER_DEADLINE_MS || 22000));
+const BINGEBANG_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.BINGEBANG_PROVIDER_DEADLINE_MS || 18000));
 const SEVEN_MOVIES_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.SEVEN_MOVIES_PROVIDER_DEADLINE_MS || 18000));
 
 // Identical concurrent stream requests (players often fire the same one 2-3 times while the
@@ -374,8 +380,10 @@ async function resolveStreams(type, rawId, baseUrl) {
         withDeadline(
           p.tag === "Torbox"
             ? p.getStreams(tmdbId, normType, season, episode, imdbId)
-            : p.getStreams(tmdbId, normType, season, episode),
-          p.tag === "Cinejoy" ? CINEJOY_PROVIDER_DEADLINE_MS : p.tag === "VidLink" ? VIDLINK_PROVIDER_DEADLINE_MS : p.tag === "Movy" ? MOVY_PROVIDER_DEADLINE_MS : p.tag === "Torbox" ? TORBOX_PROVIDER_DEADLINE_MS : p.tag === "7Movies" ? SEVEN_MOVIES_PROVIDER_DEADLINE_MS : PROVIDER_DEADLINE_MS,
+            : p.tag === "BingeBang"
+              ? p.getStreams(tmdbId, normType, season, episode, { imdbId })
+              : p.getStreams(tmdbId, normType, season, episode),
+          p.tag === "Cinejoy" ? CINEJOY_PROVIDER_DEADLINE_MS : p.tag === "VidLink" ? VIDLINK_PROVIDER_DEADLINE_MS : p.tag === "Movy" ? MOVY_PROVIDER_DEADLINE_MS : p.tag === "SweetFox" ? SWEETFOX_PROVIDER_DEADLINE_MS : p.tag === "BingeBang" ? BINGEBANG_PROVIDER_DEADLINE_MS : p.tag === "Torbox" ? TORBOX_PROVIDER_DEADLINE_MS : p.tag === "7Movies" ? SEVEN_MOVIES_PROVIDER_DEADLINE_MS : PROVIDER_DEADLINE_MS,
           p.tag
         )
       )
