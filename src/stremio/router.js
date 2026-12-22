@@ -219,6 +219,7 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   // Matrix-style presentation is deliberately limited to Cinejoy. This changes only
   // Stremio labels; server discovery, extraction, URLs and playback headers stay untouched.
   const isCinejoy = providerTag === "Cinejoy";
+  const isMovy = providerTag === "Movy";
   const cinejoyServer = isCinejoy
     ? String(s.name || "")
         .replace(/^Cinejoy\s*[-·]?\s*/i, "")
@@ -240,14 +241,18 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   ].filter(Boolean);
   const resolutionLabel = s.resolution ? String(s.resolution).toUpperCase() : "";
   const qualityLabel = s.quality ? String(s.quality).toUpperCase() : "AUTO";
+  const movyServerName = String(s.name || "").replace(/^Movy\s*/i, "").replace(/\s*-\s*(?:4K|\d{3,4}p|Auto|Unknown).*$/i, "").trim();
+  const movyIcon = ({ miami: "🌴", boise: "🏔️", delhi: "🇮🇳" })[movyServerName.toLowerCase().split(/\s+/)[0]] || "🎬";
+  const movyQualityIcon = /4K/i.test(qualityLabel) || Number.parseInt(qualityLabel, 10) >= 2160 ? "💎" : Number.parseInt(qualityLabel, 10) >= 1080 ? "⭐" : "🎥";
   const cinejoyDetails = `${serverIcon} ${serverName}  •  ${qualityIcon} ${qualityLabel}  •  🎞️ HLS`;
   // Only Cinejoy's display labels change; URLs, headers, subtitles and playback stay intact.
-  const displayName = isCinejoy
-    ? "🎬 Cinejoy"
-    : "[DirectStreams] · " + (s.name || providerTag);
+  const displayName = isCinejoy ? "🎬 Cinejoy" : isMovy ? "🎬 Movy" : "[DirectStreams] · " + (s.name || providerTag);
+  const movyDetails = `${movyIcon} ${movyServerName.toUpperCase()}  •  ${movyQualityIcon} ${qualityLabel}  •  🎞️ HLS`;
   const displayTitle = isCinejoy && !s.externalUrl
     ? cinejoyDetails + subCount
-    : s.externalUrl ? (s.title || s.name || "Open external player") : (s.title || s.quality || "Stream") + " · " + directTag + subCount;
+    : isMovy && !s.externalUrl
+      ? movyDetails + (String(s.title || "").match(/Hindi/i) ? "  •  🇮🇳 HINDI" : "") + subCount
+      : s.externalUrl ? (s.title || s.name || "Open external player") : (s.title || s.quality || "Stream") + " · " + directTag + subCount;
 
   const stream = {
     name: displayName,
