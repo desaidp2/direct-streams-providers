@@ -371,18 +371,6 @@ async function resolveStreams(type, rawId, baseUrl) {
     for (let i = 0; i < PROVIDERS.length; i++) {
       const list = results[i];
       if (!Array.isArray(list)) continue;
-      // Torbox: keep every resolution; group by quality and sort known file sizes smallest first.
-      if (PROVIDERS[i].tag === "Torbox") {
-        list.sort((a, b) => {
-          const qualityDiff = torboxQualityRank(a) - torboxQualityRank(b);
-          if (qualityDiff) return qualityDiff;
-          const aSize = torboxSizeBytes(a);
-          const bSize = torboxSizeBytes(b);
-          if (aSize == null) return bSize == null ? 0 : 1;
-          if (bSize == null) return -1;
-          return aSize - bSize;
-        });
-      }
       const resolvedList = await Promise.all(list.map(async (original) => {
         let s = original;
         // Providers opt in explicitly with extractorUrl. Existing direct media URLs
