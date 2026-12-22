@@ -204,9 +204,9 @@ function createVidRiftExternalStream(type, tmdbId, season, episode) {
 function torboxQualityRank(stream) {
   const quality = [stream.quality, stream.resolution, stream.title, stream.name]
     .filter(Boolean).join(" ").toLowerCase();
-  if (/\\b4k\\b|2160/.test(quality)) return 0;
-  if (/\\b1080\\b|fhd|full[ -]?hd/.test(quality)) return 1;
-  if (/\\b(720|576|480|360)\\b|\\bhd\\b/.test(quality)) return 2;
+  if (/\b4k\b|2160/.test(quality)) return 0;
+  if (/\b1080\b|fhd|full[ -]?hd/.test(quality)) return 1;
+  if (/\b(720|576|480|360)\b|\bhd\b/.test(quality)) return 2;
   return 3;
 }
 
@@ -215,7 +215,7 @@ function torboxSizeBytes(stream) {
   for (const value of [hints.videoSize, stream.videoSize, stream.size, stream.fileSize, stream.filesize]) {
     if (typeof value === "number" && Number.isFinite(value) && value > 0) return value;
     if (typeof value === "string") {
-      const match = value.match(/([\\d.]+)\\s*(bytes?|b|kb|kib|mb|mib|gb|gib|tb|tib)\\b/i);
+      const match = value.match(/([\d.]+)\s*(bytes?|b|kb|kib|mb|mib|gb|gib|tb|tib)\b/i);
       if (match) {
         const amount = Number(match[1]);
         const unit = match[2].toLowerCase();
@@ -226,7 +226,7 @@ function torboxSizeBytes(stream) {
     }
   }
   const text = [stream.title, stream.name].filter(Boolean).join(" ");
-  const match = text.match(/([\\d.]+)\\s*(KB|KiB|MB|MiB|GB|GiB|TB|TiB)\\b/i);
+  const match = text.match(/([\d.]+)\s*(KB|KiB|MB|MiB|GB|GiB|TB|TiB)\b/i);
   if (!match) return null;
   const amount = Number(match[1]);
   const unit = match[2].toLowerCase();
@@ -237,7 +237,7 @@ function torboxSizeBytes(stream) {
 
 function formatTorboxSize(bytes) {
   if (!Number.isFinite(bytes) || bytes <= 0) return "";
-  const units = ["B", "KB", "GB", "TB"];
+  const units = ["B", "KB", "MB", "GB", "TB"];
   let value = bytes;
   let unit = 0;
   while (value >= 1024 && unit < units.length - 1) {
