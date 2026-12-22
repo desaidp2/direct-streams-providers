@@ -92,7 +92,7 @@ const MANIFEST = {
   id: "community.directstreamsproviders",
   version: "1.1.0",
   name: "DD-Sremio",
-  description: "Cinejoy, VidLink, SweetFox, MovieNerds, Atlantic, ShuttleTV and Torbox streaming sources.",
+  description: "Cinejoy, VidLink, SweetFox, MovieNerds, Atlantic and Torbox streaming sources.",
   resources: ["stream", "subtitles"],
   types: ["movie", "series"],
   idPrefixes: ["tt", "tmdb:"],
@@ -110,7 +110,6 @@ const PROVIDERS = [
   { tag: "SweetFox", getStreams: getSweetFoxStreams },
   { tag: "MovieNerds", getStreams: getMovieNerdsStreams },
   { tag: "Atlantic", getStreams: getAtlanticStreams },
-  { tag: "ShuttleTV", getStreams: getShuttleTvStreams },
   { tag: "Torbox", getStreams: getTorboxStreams },
 ];
 
