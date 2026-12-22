@@ -103,7 +103,7 @@ const MANIFEST = {
   id: "community.directstreamsproviders",
   version: "1.1.0",
   name: "DD-Sremio 4K Lab",
-  description: "🟢 4K Lab test: Vivarium, fprime, Mapple, RiveStream, FrameXTV, 111477, ZXCStream and Vidy. Other providers remain disabled.",
+  description: "🟢 4K Lab test: Vivarium, RiveStream and FrameXTV only. Other providers remain disabled.",
   resources: ["stream", "subtitles"],
   types: ["movie", "series"],
   idPrefixes: ["tt", "tmdb:"],
@@ -117,14 +117,9 @@ const MANIFEST = {
 // Providers are queried in parallel and their results are returned in this display order.
 const PROVIDERS = [
   { tag: "Vivarium", getStreams: getVivariumStreams },
-  { tag: "fprime", getStreams: getFprimeStreams },
-  { tag: "Mapple", getStreams: getMappleStreams },
   { tag: "RiveStream", getStreams: getRiveStreamStreams },
   { tag: "FrameXTV", getStreams: getFrameXTVStreams },
-  { tag: "111477", getStreams: get111477Streams },
-  { tag: "ZXCStream", getStreams: getZxcStreamStreams },
-  { tag: "Vidy", getStreams: getVidyStreams },
-]; // Only these eight providers are enabled in this isolated test.
+]; // Only these three providers are enabled in this isolated test.
 
 // Each provider gets this long; a late provider is dropped from the response instead of
 // holding it open. Response time is bounded by max(deadline), not by the slowest upstream.
