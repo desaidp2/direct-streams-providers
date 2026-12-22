@@ -96,7 +96,7 @@ const MANIFEST = {
   id: "community.directstreamsproviders",
   version: "1.1.0",
   name: "DD-Sremio 4K Lab",
-  description: "Isolated 4K source lab: ArrowTV, Vidy, CineLite, PopcornMovies, Vivarium and fprime. ShuttleTV and FlyStream are disabled.",
+  description: "Isolated 4K source test: Vivarium and fprime only. All other providers are disabled.",
   resources: ["stream", "subtitles"],
   types: ["movie", "series"],
   idPrefixes: ["tt", "tmdb:"],
@@ -109,13 +109,9 @@ const MANIFEST = {
 
 // Providers are queried in parallel and their results are returned in this display order.
 const PROVIDERS = [
-  { tag: "ArrowTV", getStreams: getArrowTvStreams },
-  { tag: "Vidy", getStreams: getVidyStreams },
-  { tag: "CineLite", getStreams: getCineLiteStreams },
-  { tag: "PopcornMovies", getStreams: getPopcornMoviesStreams },
   { tag: "Vivarium", getStreams: getVivariumStreams },
   { tag: "fprime", getStreams: getFprimeStreams },
-]; // ShuttleTV and FlyStream remain disabled.
+]; // All other providers are disabled in this isolated test.
 
 // Each provider gets this long; a late provider is dropped from the response instead of
 // holding it open. Response time is bounded by max(deadline), not by the slowest upstream.
