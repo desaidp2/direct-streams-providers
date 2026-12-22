@@ -32,6 +32,8 @@ const { getStreams: getFprimeStreams } = require("../fprime/index");
 const { getStreams: getMappleStreams } = require("../mapple/index");
 const { getStreams: getRiveStreamStreams } = require("../rivestream/index");
 const { getStreams: getFrameXTVStreams } = require("../framextv/index");
+const { getStreams: getDexterStreams } = require("../dexter/index");
+const { getStreams: getCineVoodStreams } = require("../cinevood/index");
 const { getStreams: getFlyStreamStreams } = require("../flystream/index");
 const { CORS_HEADERS } = require("./http-constants");
 const { handleSubtitleProxy } = require("./subtitle-proxy");
@@ -99,7 +101,7 @@ const MANIFEST = {
   id: "community.directstreamsproviders",
   version: "1.1.0",
   name: "DD-Sremio 4K Lab",
-  description: "🟢 4K Lab test: Vivarium, fprime, Mapple, RiveStream and FrameXTV. Other providers remain disabled.",
+  description: "🟢 4K Lab test: Vivarium, fprime, Mapple, RiveStream, FrameXTV, Dexter and CineVood. Other providers remain disabled.",
   resources: ["stream", "subtitles"],
   types: ["movie", "series"],
   idPrefixes: ["tt", "tmdb:"],
@@ -140,7 +142,7 @@ const VIVARIUM_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(proc
 const FPRIME_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.FPRIME_PROVIDER_DEADLINE_MS || 35000));
 const MAPPLE_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.MAPPLE_PROVIDER_DEADLINE_MS || 40000));
 const RIVESTREAM_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.RIVESTREAM_PROVIDER_DEADLINE_MS || 18000));
-const FRAMEXTV_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.FRAMEX_PROVIDER_DEADLINE_MS || 40000));
+const FRAMEXTV_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.FRAMEX_PROVIDER_DEADLINE_MS || 40000));\nconst DEXTER_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.DEXTER_PROVIDER_DEADLINE_MS || 18000));\nconst CINEVOOD_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.CINEVOOD_PROVIDER_DEADLINE_MS || 30000));
 const SEVEN_MOVIES_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.SEVEN_MOVIES_PROVIDER_DEADLINE_MS || 18000));
 // ShuttleTV currently has slow/unreachable CineSrc workers on hosted egress. Keep it
 // from holding the entire Stremio response open; other providers must return promptly.
@@ -423,7 +425,7 @@ async function resolveStreams(type, rawId, baseUrl) {
             : p.tag === "MovieNerds" || p.tag === "SweetFox" || p.tag === "Atlantic" || p.tag === "ArrowTV"
               ? p.getStreams(tmdbId, normType, season, episode, { imdbId })
               : p.getStreams(tmdbId, normType, season, episode),
-          p.tag === "Cinejoy" ? CINEJOY_PROVIDER_DEADLINE_MS : p.tag === "VidLink" ? VIDLINK_PROVIDER_DEADLINE_MS : p.tag === "Movy" ? MOVY_PROVIDER_DEADLINE_MS : p.tag === "SweetFox" ? SWEETFOX_PROVIDER_DEADLINE_MS : p.tag === "MovieNerds" ? MOVIENERDS_PROVIDER_DEADLINE_MS : p.tag === "ArrowTV" ? ARROWTV_PROVIDER_DEADLINE_MS : p.tag === "Vidy" ? VIDY_PROVIDER_DEADLINE_MS : p.tag === "CineLite" ? CINELITE_PROVIDER_DEADLINE_MS : p.tag === "PopcornMovies" ? POPCORN_PROVIDER_DEADLINE_MS : p.tag === "Vivarium" ? VIVARIUM_PROVIDER_DEADLINE_MS : p.tag === "fprime" ? FPRIME_PROVIDER_DEADLINE_MS : p.tag === "Mapple" ? MAPPLE_PROVIDER_DEADLINE_MS : p.tag === "RiveStream" ? RIVESTREAM_PROVIDER_DEADLINE_MS : p.tag === "FrameXTV" ? FRAMEXTV_PROVIDER_DEADLINE_MS : p.tag === "Torbox" ? TORBOX_PROVIDER_DEADLINE_MS : p.tag === "7Movies" ? SEVEN_MOVIES_PROVIDER_DEADLINE_MS : p.tag === "ShuttleTV" ? Math.max(10000, Number(process.env.SHUTTLETV_PROVIDER_DEADLINE_MS || 18000)) : PROVIDER_DEADLINE_MS,
+          p.tag === "Cinejoy" ? CINEJOY_PROVIDER_DEADLINE_MS : p.tag === "VidLink" ? VIDLINK_PROVIDER_DEADLINE_MS : p.tag === "Movy" ? MOVY_PROVIDER_DEADLINE_MS : p.tag === "SweetFox" ? SWEETFOX_PROVIDER_DEADLINE_MS : p.tag === "MovieNerds" ? MOVIENERDS_PROVIDER_DEADLINE_MS : p.tag === "ArrowTV" ? ARROWTV_PROVIDER_DEADLINE_MS : p.tag === "Vidy" ? VIDY_PROVIDER_DEADLINE_MS : p.tag === "CineLite" ? CINELITE_PROVIDER_DEADLINE_MS : p.tag === "PopcornMovies" ? POPCORN_PROVIDER_DEADLINE_MS : p.tag === "Vivarium" ? VIVARIUM_PROVIDER_DEADLINE_MS : p.tag === "fprime" ? FPRIME_PROVIDER_DEADLINE_MS : p.tag === "Mapple" ? MAPPLE_PROVIDER_DEADLINE_MS : p.tag === "RiveStream" ? RIVESTREAM_PROVIDER_DEADLINE_MS : p.tag === "FrameXTV" ? FRAMEXTV_PROVIDER_DEADLINE_MS : p.tag === "Dexter" ? DEXTER_PROVIDER_DEADLINE_MS : p.tag === "CineVood" ? CINEVOOD_PROVIDER_DEADLINE_MS : p.tag === "Torbox" ? TORBOX_PROVIDER_DEADLINE_MS : p.tag === "7Movies" ? SEVEN_MOVIES_PROVIDER_DEADLINE_MS : p.tag === "ShuttleTV" ? Math.max(10000, Number(process.env.SHUTTLETV_PROVIDER_DEADLINE_MS || 18000)) : PROVIDER_DEADLINE_MS,
           p.tag
         )
       )
