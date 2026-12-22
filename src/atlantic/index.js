@@ -25,7 +25,7 @@ async function getJson(url, headers, timeout = 12000) {
   } finally { clearTimeout(timer); }
 }
 
-async function getStreams(tmdbId, type = "movie", season = 1, episode = 1) {
+async function getStreams(tmdbId, type = "movie", season = 1, episode = 1, opts = {}) {
   if (!tmdbId) return [];
   const media = { tmdbId: Number(tmdbId), type: type === "tv" || type === "series" ? "tv" : "movie", season: Number(season || 1), episode: Number(episode || 1) };
   if (!Number.isSafeInteger(media.tmdbId) || media.tmdbId <= 0) return [];
