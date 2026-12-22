@@ -39,6 +39,9 @@ function loadEnv() {
 }
 loadEnv();
 
+// Keep Patchright browser binaries inside node_modules so Render includes them in the runtime image.
+if (!process.env.PLAYWRIGHT_BROWSERS_PATH) process.env.PLAYWRIGHT_BROWSERS_PATH = "0";
+
 const { route, CORS_HEADERS } = require("./src/stremio/router");
 const { effectiveClientAddress } = require("./src/stremio/client-address-private-network-check");
 
