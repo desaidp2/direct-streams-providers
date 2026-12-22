@@ -6,7 +6,11 @@ const BACKUP_MANIFEST_URL = "https://aiostreams.fortheweebsstable.midnightignite
 
 function normalizeBaseUrl(raw) {
   if (!raw) return "";
-  return raw.replace(/\\/manifest\\.json$/i, "").replace(/\\/+$/, "");
+  let value = String(raw).trim();
+  const suffix = "/manifest.json";
+  if (value.toLowerCase().endsWith(suffix)) value = value.slice(0, -suffix.length);
+  while (value.endsWith("/")) value = value.slice(0, -1);
+  return value;
 }
 
 function manifestBaseUrls() {
