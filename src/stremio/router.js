@@ -98,6 +98,7 @@ const MANIFEST = {
 // Cinejoy is the only active provider on the Movy test service.
 const PROVIDERS = [
   { tag: "Cinejoy", getStreams: getCinejoyStreams },
+  { tag: "Movy", getStreams: getMovyStreams },
 ];
 
 // Each provider gets this long; a late provider is dropped from the response instead of
