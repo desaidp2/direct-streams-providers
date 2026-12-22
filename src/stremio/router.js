@@ -285,6 +285,7 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   // Matrix-style presentation is deliberately limited to Cinejoy. This changes only
   // Stremio labels; server discovery, extraction, URLs and playback headers stay untouched.
   const isCinejoy = providerTag === "Cinejoy";
+  const isShuttleTV = providerTag === "ShuttleTV";
   const isMovy = providerTag === "Movy";
   const isTorbox = providerTag === "Torbox";
   const isVidLink = providerTag === "VidLink";
@@ -302,7 +303,7 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   const cinejoyTitle = String(s.title || s.quality || "STREAM");
   const serverName = cinejoyTitle.split(/\s*[•·]\s*/)[0].trim();
   const serverIcon = ({ light: "🔥", nebula: "🌌", polaris: "⚡", lisbon: "🌅", sirius: "🌠" })[serverName.toLowerCase()] || "🎬";
-  const qualityIcon = Number.parseInt(s.quality, 10) >= 2160 ? "💎" : Number.parseInt(s.quality, 10) >= 1080 ? "⭐" : "🎥";
+  const qualityIcon = /4K|2160|1440/i.test(String(s.quality || s.resolution || "")) ? "💎" : /1080|FHD/i.test(String(s.quality || s.resolution || "")) ? "⭐" : "🎥";
   const metadataPills = [
     s.encode ? `🟢 ${String(s.encode).toUpperCase()}` : "",
     Array.isArray(s.visualTags) && s.visualTags.length ? `🌈 ${s.visualTags.join(" ✨ ")}` : "",
@@ -331,7 +332,7 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
     : /720|\\bHD\\b|576|480|360/i.test(torboxQualityText) ? "🎥" : "📺";
   const torboxSizeLabel = formatTorboxSize(torboxSizeBytes(s));
   const torboxDetails = `${torboxSourceName ? torboxSourceName.toUpperCase() + "  •  " : ""}TORBOX  •  ${torboxQualityIcon} ${qualityLabel}${torboxSizeLabel ? "  •  📦 " + torboxSizeLabel : ""}`;
-  const displayName = isCinejoy ? "🎬 Cinejoy" : isVidLink ? "🎬 VidLink" : isMovy ? "🎬 Movy" : isMovieNerds ? "🎬 MovieNerds" : isAtlantic ? "🌊 Atlantic" : isArrowTV ? "🏹 ArrowTV" : isTorbox ? "🎬 Torbox" : "[DirectStreams] · " + (s.name || providerTag);
+  const displayName = isCinejoy ? "🎬 Cinejoy" : isShuttleTV ? "📺 ShuttleTV" : isVidLink ? "🎬 VidLink" : isMovy ? "🎬 Movy" : isMovieNerds ? "🎬 MovieNerds" : isAtlantic ? "🌊 Atlantic" : isArrowTV ? "🏹 ArrowTV" : isTorbox ? "🎬 Torbox" : "[DirectStreams] · " + (s.name || providerTag);
   const movyDetails = `${movyIcon} ${movyServerName.toUpperCase()}  •  ${movyQualityIcon} ${qualityLabel}  •  🎞️ HLS`;
   const vidlinkQualityIcon = /4K|2160|1440/i.test(qualityLabel) ? "💎"
     : /1080|FHD/i.test(qualityLabel) ? "⭐" : "🎥";
@@ -343,7 +344,7 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   const atlanticDetails = `🌊 ${atlanticServer ? atlanticServer.toUpperCase() + "  •  " : ""}ATLANTIC  •  🎞️ HLS`;
   const arrowServer = String(s.name || "").replace(/^ArrowTV\\s*[-·|]?\\s*/i, "").trim();
   const arrowDetails = `🏹 ${arrowServer ? arrowServer.toUpperCase() + "  •  " : ""}ARROTV  •  ${movieNerdsQualityIcon} ${qualityLabel}  •  🎞️ HLS`;
-  const displayTitle = isCinejoy && !s.externalUrl
+  const displayTitle = (isCinejoy || isShuttleTV) && !s.externalUrl
     ? cinejoyDetails + subCount
     : isVidLink && !s.externalUrl
       ? `🔗 VIDLINK  •  ${vidlinkQualityIcon} ${qualityLabel}` + subCount
