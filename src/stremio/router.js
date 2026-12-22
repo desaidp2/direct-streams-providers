@@ -290,7 +290,14 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
     subtitles.length ? `💬 ${subtitles.length} SUBS` : "",
   ].filter(Boolean);
   const resolutionLabel = s.resolution ? String(s.resolution).toUpperCase() : "";
-  const qualityLabel = s.quality ? String(s.quality).toUpperCase() : "AUTO";
+  const torboxQualityText = [s.quality, s.resolution, s.title, s.name]
+    .filter(Boolean).join(" ").toUpperCase();
+  const torboxDetectedQuality = /\\b4K\\b|2160P?/.test(torboxQualityText) ? "4K"
+    : /\\b1080P?\\b|FHD|FULL[ -]?HD/.test(torboxQualityText) ? "FHD 1080P"
+    : /\\b720P?\\b|\\bHD\\b/.test(torboxQualityText) ? "HD 720P"
+    : /\\b(576|480|360)P?\\b/.test(torboxQualityText) ? (torboxQualityText.match(/\\b(576|480|360)P?\\b/) || [])[0]
+    : "";
+  const qualityLabel = s.quality ? String(s.quality).toUpperCase() : (resolutionLabel || torboxDetectedQuality || "AUTO");
   const movyServerName = String(s.name || "").replace(/^Movy\s*/i, "").replace(/\s*-\s*(?:4K|\d{3,4}p|Auto|Unknown).*$/i, "").trim();
   const movyIcon = ({ miami: "🌴", boise: "🏔️", delhi: "🇮🇳" })[movyServerName.toLowerCase().split(/\s+/)[0]] || "🎬";
   const movyQualityIcon = /4K/i.test(qualityLabel) || Number.parseInt(qualityLabel, 10) >= 2160 ? "💎" : Number.parseInt(qualityLabel, 10) >= 1080 ? "⭐" : "🎥";
@@ -298,9 +305,9 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   // Provider-specific presentation changes only Stremio labels; stream URLs, headers,
   // subtitles and playback behavior remain untouched.
   const torboxSourceName = String(s.name || "").replace(/^Torbox\\s*[-·|]?\\s*/i, "").trim();
-  const torboxQualityIcon = /4K|2160/i.test(qualityLabel) || Number.parseInt(qualityLabel, 10) >= 2160
-    ? "💎"
-    : Number.parseInt(qualityLabel, 10) >= 1080 ? "⭐" : "🎥";
+  const torboxQualityIcon = /\\b4K\\b|2160/i.test(torboxQualityText) ? "💎"
+    : /1080|FHD|FULL[ -]?HD/i.test(torboxQualityText) ? "⭐"
+    : /720|\\bHD\\b|576|480|360/i.test(torboxQualityText) ? "🎥" : "📺";
   const torboxSizeLabel = formatTorboxSize(torboxSizeBytes(s));
   const torboxDetails = `${torboxSourceName ? torboxSourceName.toUpperCase() + "  •  " : ""}TORBOX  •  ${torboxQualityIcon} ${qualityLabel}${torboxSizeLabel ? "  •  📦 " + torboxSizeLabel : ""}`;
   const displayName = isCinejoy ? "🎬 Cinejoy" : isMovy ? "🎬 Movy" : isTorbox ? "🎬 Torbox" : "[DirectStreams] · " + (s.name || providerTag);
