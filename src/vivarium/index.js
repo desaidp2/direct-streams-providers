@@ -454,20 +454,45 @@ function firstThenGrace(ps) {
   });
 }
 
-// Resolves with the first {list, full} whose list has candidates; with an empty list once every one came back empty.
+// Prefer the complete SSE source list over the quick path. The quick path is a fallback:
+ // once it has results, allow the full /api/es response time to arrive before returning.
 function firstWithSources(ps) {
   return new Promise(function (resolve) {
-    var pending = ps.length;
-    var miss = function () { if (--pending === 0) resolve({ list: [], full: false }); };
-    ps.forEach(function (p) {
-      p.then(function (v) { if (v.list.length) resolve(v); else miss(); }, miss);
+    var esDone = false, fastDone = false, fastResult = null, settled = false, fallbackTimer = null;
+    function finish(value) {
+      if (settled) return;
+      settled = true;
+      if (fallbackTimer) clearTimeout(fallbackTimer);
+      resolve(value);
+    }
+    ps[0].then(function (v) {
+      esDone = true;
+      if (v && v.list && v.list.length) return finish(v);
+      if (fastDone) finish(fastResult || { list: [], full: false });
+    }, function () {
+      esDone = true;
+      if (fastDone) finish(fastResult || { list: [], full: false });
+    });
+    ps[1].then(function (v) {
+      fastDone = true;
+      if (v && v.list && v.list.length) {
+        fastResult = v;
+        if (esDone) return finish(v);
+        fallbackTimer = setTimeout(function () { finish(fastResult); }, FAST_RESULT_GRACE_MS);
+      } else if (esDone) {
+        finish({ list: [], full: false });
+      }
+    }, function () {
+      fastDone = true;
+      if (esDone) finish({ list: [], full: false });
     });
   });
 }
 
 // Subtitles are a bonus: give them a short grace period once the sources are in, then ship without (no timers: wait as before).
 var SUBS_GRACE_MS = 1500;
-var TOTAL_MS = 16000;       // nothing usable by then: answer empty instead of hanging the caller
+var FAST_RESULT_GRACE_MS = 18000; // let the complete server-sent-events list arrive after the quick path
+var TOTAL_MS = 36000;       // bounded wait for the complete list, with the quick path as fallback
 function graceSubs(p) {
   if (typeof setTimeout !== 'function') return p;
   return new Promise(function (resolve) {
