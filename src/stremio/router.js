@@ -21,6 +21,7 @@ const { getStreams: get7MoviesStreams } = require("../7movies/index");
 const { getStreams: getCinejoyStreams } = require("../cinejoy/index");
 const { getStreams: getSweetFoxStreams } = require("../sweetfox/index");
 const { getStreams: getMovieNerdsStreams } = require("../movienerds/index");
+const { getStreams: getAtlanticStreams } = require("../atlantic/index");
 const { getStreams: getFlyStreamStreams } = require("../flystream/index");
 const { CORS_HEADERS } = require("./http-constants");
 const { handleSubtitleProxy } = require("./subtitle-proxy");
@@ -88,7 +89,7 @@ const MANIFEST = {
   id: "community.directstreamsproviders",
   version: "1.1.0",
   name: "DD-Sremio",
-  description: "Cinejoy, VidLink, Movy, SweetFox, MovieNerds and Torbox streaming sources.",
+  description: "Cinejoy, VidLink, Movy, SweetFox, MovieNerds, Atlantic and Torbox streaming sources.",
   resources: ["stream", "subtitles"],
   types: ["movie", "series"],
   idPrefixes: ["tt", "tmdb:"],
@@ -280,7 +281,7 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   const isMovy = providerTag === "Movy";
   const isTorbox = providerTag === "Torbox";
   const isVidLink = providerTag === "VidLink";
-  const isMovieNerds = providerTag === "MovieNerds";
+  const isMovieNerds = providerTag === "MovieNerds";\n  const isAtlantic = providerTag === "Atlantic";
   const cinejoyServer = isCinejoy
     ? String(s.name || "")
         .replace(/^Cinejoy\s*[-·]?\s*/i, "")
@@ -321,14 +322,14 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
     : /720|\\bHD\\b|576|480|360/i.test(torboxQualityText) ? "🎥" : "📺";
   const torboxSizeLabel = formatTorboxSize(torboxSizeBytes(s));
   const torboxDetails = `${torboxSourceName ? torboxSourceName.toUpperCase() + "  •  " : ""}TORBOX  •  ${torboxQualityIcon} ${qualityLabel}${torboxSizeLabel ? "  •  📦 " + torboxSizeLabel : ""}`;
-  const displayName = isCinejoy ? "🎬 Cinejoy" : isVidLink ? "🎬 VidLink" : isMovy ? "🎬 Movy" : isMovieNerds ? "🎬 MovieNerds" : isTorbox ? "🎬 Torbox" : "[DirectStreams] · " + (s.name || providerTag);
+  const displayName = isCinejoy ? "🎬 Cinejoy" : isVidLink ? "🎬 VidLink" : isMovy ? "🎬 Movy" : isMovieNerds ? "🎬 MovieNerds" : isAtlantic ? "🌊 Atlantic" : isTorbox ? "🎬 Torbox" : "[DirectStreams] · " + (s.name || providerTag);
   const movyDetails = `${movyIcon} ${movyServerName.toUpperCase()}  •  ${movyQualityIcon} ${qualityLabel}  •  🎞️ HLS`;
   const vidlinkQualityIcon = /4K|2160|1440/i.test(qualityLabel) ? "💎"
     : /1080|FHD/i.test(qualityLabel) ? "⭐" : "🎥";
   const movieNerdsQualityIcon = /4K|2160|1440/i.test(qualityLabel) ? "💎"
     : /1080|FHD/i.test(qualityLabel) ? "⭐" : "🎥";
   const movieNerdsSource = String(s.name || "").replace(/^MovieNerds\s*[-·|]?\s*/i, "").trim();
-  const movieNerdsDetails = `🧠 ${movieNerdsSource ? movieNerdsSource.toUpperCase() + "  •  " : ""}MOVIENERDS  •  ${movieNerdsQualityIcon} ${qualityLabel}  •  🎞️ HLS`;
+  const movieNerdsDetails = `🧠 ${movieNerdsSource ? movieNerdsSource.toUpperCase() + "  •  " : ""}MOVIENERDS  •  ${movieNerdsQualityIcon} ${qualityLabel}  •  🎞️ HLS`;\n  const atlanticServer = String(s.name || "").replace(/^Atlantic\\s*[-·|]?\\s*/i, "").trim();\n  const atlanticDetails = `🌊 ${atlanticServer ? atlanticServer.toUpperCase() + "  •  " : ""}ATLANTIC  •  🎞️ HLS`;
   const displayTitle = isCinejoy && !s.externalUrl
     ? cinejoyDetails + subCount
     : isVidLink && !s.externalUrl
