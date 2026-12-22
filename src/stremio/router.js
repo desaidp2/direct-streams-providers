@@ -290,6 +290,7 @@ async function resolveStreams(type, rawId, baseUrl) {
   try {
     const normType = type === "series" || type === "tv" ? "tv" : "movie";
     const { season, episode } = parseIdParams(rawId);
+    const imdbId = /^tt\\d{1,10}(?::|$)/.test(rawId) ? rawId.split(":")[0] : "";
     const tmdbId = await resolveTmdbId(rawId, normType);
 
     if (!tmdbId) {
@@ -300,7 +301,9 @@ async function resolveStreams(type, rawId, baseUrl) {
     const results = await Promise.all(
       PROVIDERS.map((p) =>
         withDeadline(
-          p.getStreams(tmdbId, normType, season, episode),
+          p.tag === "Torbox"
+            ? p.getStreams(tmdbId, normType, season, episode, imdbId)
+            : p.getStreams(tmdbId, normType, season, episode),
           p.tag === "Cinejoy" ? CINEJOY_PROVIDER_DEADLINE_MS : p.tag === "Movy" ? MOVY_PROVIDER_DEADLINE_MS : p.tag === "Torbox" ? TORBOX_PROVIDER_DEADLINE_MS : p.tag === "7Movies" ? SEVEN_MOVIES_PROVIDER_DEADLINE_MS : PROVIDER_DEADLINE_MS,
           p.tag
         )
