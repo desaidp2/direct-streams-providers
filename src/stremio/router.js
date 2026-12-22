@@ -21,6 +21,7 @@ const { getStreams: get7MoviesStreams } = require("../7movies/index");
 const { getStreams: getCinejoyStreams } = require("../cinejoy/index");
 const { getStreams: getSweetFoxStreams } = require("../sweetfox/index");
 const { getStreams: getMovieNerdsStreams } = require("../movienerds/index");
+const { cinefork: getCineforkStreams, cinemaos: getCinemaOSStreams, pressplay: getPressPlayStreams } = require("../fmhyforks/index");
 const { getStreams: getAtlanticStreams } = require("../atlantic/index");
 const { getStreams: getShuttleTvStreams } = require("../shuttletv/index");
 const { getStreams: getArrowTvStreams } = require("../arrowtv/index");
@@ -119,7 +120,10 @@ const PROVIDERS = [
   { tag: "RiveStream", getStreams: getRiveStreamStreams },
   { tag: "FrameXTV", getStreams: getFrameXTVStreams },
   { tag: "MovieNerds", getStreams: getMovieNerdsStreams },
-]; // Isolated 4K Lab test providers.
+  { tag: "Cinefork", getStreams: getCineforkStreams },
+  { tag: "CinemaOS", getStreams: getCinemaOSStreams },
+  { tag: "PressPlay", getStreams: getPressPlayStreams },
+]; // Isolated FMHY fork provider trial.
 
 // Each provider gets this long; a late provider is dropped from the response instead of
 // holding it open. Response time is bounded by max(deadline), not by the slowest upstream.
@@ -425,7 +429,7 @@ async function resolveStreams(type, rawId, baseUrl) {
         withDeadline(
           (p.tag === "Torbox" || p.tag === "111477" || p.tag === "ZXCStream")
             ? p.getStreams(tmdbId, normType, season, episode, imdbId)
-            : p.tag === "MovieNerds" || p.tag === "SweetFox" || p.tag === "Atlantic" || p.tag === "ArrowTV"
+            : p.tag === "MovieNerds" || p.tag === "Cinefork" || p.tag === "CinemaOS" || p.tag === "PressPlay" || p.tag === "SweetFox" || p.tag === "Atlantic" || p.tag === "ArrowTV"
               ? p.getStreams(tmdbId, normType, season, episode, { imdbId })
               : p.getStreams(tmdbId, normType, season, episode),
           p.tag === "Cinejoy" ? CINEJOY_PROVIDER_DEADLINE_MS : p.tag === "VidLink" ? VIDLINK_PROVIDER_DEADLINE_MS : p.tag === "Movy" ? MOVY_PROVIDER_DEADLINE_MS : p.tag === "SweetFox" ? SWEETFOX_PROVIDER_DEADLINE_MS : p.tag === "MovieNerds" ? MOVIENERDS_PROVIDER_DEADLINE_MS : p.tag === "ArrowTV" ? ARROWTV_PROVIDER_DEADLINE_MS : p.tag === "Vidy" ? VIDY_PROVIDER_DEADLINE_MS : p.tag === "CineLite" ? CINELITE_PROVIDER_DEADLINE_MS : p.tag === "PopcornMovies" ? POPCORN_PROVIDER_DEADLINE_MS : p.tag === "Vivarium" ? VIVARIUM_PROVIDER_DEADLINE_MS : p.tag === "fprime" ? FPRIME_PROVIDER_DEADLINE_MS : p.tag === "Mapple" ? MAPPLE_PROVIDER_DEADLINE_MS : p.tag === "RiveStream" ? RIVESTREAM_PROVIDER_DEADLINE_MS : p.tag === "FrameXTV" ? FRAMEXTV_PROVIDER_DEADLINE_MS : p.tag === "Dexter" ? DEXTER_PROVIDER_DEADLINE_MS : p.tag === "CineVood" ? CINEVOOD_PROVIDER_DEADLINE_MS : p.tag === "Torbox" ? TORBOX_PROVIDER_DEADLINE_MS : p.tag === "7Movies" ? SEVEN_MOVIES_PROVIDER_DEADLINE_MS : p.tag === "ShuttleTV" ? Math.max(10000, Number(process.env.SHUTTLETV_PROVIDER_DEADLINE_MS || 18000)) : PROVIDER_DEADLINE_MS,
