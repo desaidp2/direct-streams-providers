@@ -33,7 +33,6 @@ async function request(url, timeoutMs = 12000) {
 function qualityFrom(value) {
   const s = String(value || "").toLowerCase();
   if (/2160|4k/.test(s)) return "4K";
-  if (/1440|2k/.test(s)) return "1440p";
   if (/1080|fhd/.test(s)) return "1080p";
   if (/720|\bhd\b/.test(s)) return "720p";
   if (/480|\bsd\b/.test(s)) return "480p";
@@ -159,9 +158,10 @@ async function getStreams(tmdbId, mediaType = "movie", season = null, episode = 
       }
     }));
 
-    const all = direct.concat(...expanded);
-    const rank = { "4K": 7, "1440p": 6, "1080p": 5, "720p": 4, "480p": 3, "360p": 2, "240p": 1, Auto: 0 };
-    all.sort((a, b) => (rank[b.quality] || 0) - (rank[a.quality] || 0));
+    const allowed = new Set(["4K", "1080p", "720p"]);
+    const all = direct.concat(...expanded).filter((stream) => allowed.has(stream.quality));
+    const rank = { "4K": 3, "1080p": 2, "720p": 1 };
+    all.sort((a, b) => rank[b.quality] - rank[a.quality]);
     return all;
   } catch (error) {
     console.error("[VidLink] Provider failed:", error && error.message ? error.message : error);
