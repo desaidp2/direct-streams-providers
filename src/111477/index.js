@@ -4,7 +4,7 @@
 "use strict";
 
 const ORIGIN = "https://st.111477.xyz";
-const DEFAULT_CONFIG = "aHR0cHM6Ly9hLjExMTQ3Ny54eXovOjpsaW1pdD0x";
+const DEFAULT_CONFIG = "aHR0cHM6Ly9hLjExMTQ3Ny54eXovOjpsaW1pdD01MA==";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
 async function getStreams(tmdbId, mediaType, season, episode, imdbId) {
