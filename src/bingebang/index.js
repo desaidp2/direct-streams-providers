@@ -124,9 +124,18 @@ async function resolvePlayer(playerUrl, type, season, episode, tmdbId, title) {
 async function getStreams(tmdbId, mediaType = "movie", season = 1, episode = 1, meta = {}) {
   const type = mediaType === "tv" || mediaType === "series" ? "tv" : "movie";
   if (type === "tv" && (!Number(season) || !Number(episode))) return [];
-  const title = String(meta.title || "").trim();
+  let title = String(meta.title || "").trim();
+  let year = meta.year;
+  if (!title && meta.imdbId && /^tt\\d+$/.test(meta.imdbId)) {
+    try {
+      const metaResponse = await request("https://v3-cinemeta.strem.io/meta/" + (type === "movie" ? "movie" : "series") + "/" + meta.imdbId + ".json", { accept: "application/json" }, 5000);
+      const metaPayload = await metaResponse.json();
+      title = String(metaPayload.meta?.name || metaPayload.meta?.title || "").trim();
+      year = year || Number(String(metaPayload.meta?.releaseInfo || "").slice(0, 4)) || undefined;
+    } catch (e) { console.warn("[BingeBang] Cinemeta title lookup failed:", e.message || e); }
+  }
   if (!title) {
-    console.warn("[BingeBang] Title metadata is required for exact search matching");
+    console.warn("[BingeBang] No title metadata available for BingeBang search");
     return [];
   }
   try {
@@ -140,7 +149,7 @@ async function getStreams(tmdbId, mediaType = "movie", season = 1, episode = 1, 
     const match = payload.results.find(item => normTitle(item.title || item.name) === expected
       && item.media_type === (type === "movie" ? "movie" : "tv")
       && item.play_url
-      && (type === "movie" ? !meta.year || Number(item.year) === Number(meta.year)
+      && (type === "movie" ? !year || Number(item.year) === Number(year)
         : Number(item.number_of_seasons) >= Number(season)));
     if (!match) return [];
     return await resolvePlayer(new URL(match.play_url, search), type, season, episode, tmdbId, title);
