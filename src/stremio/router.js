@@ -107,6 +107,7 @@ const PROVIDERS = [
   { tag: "Movy", getStreams: getMovyStreams },
   { tag: "SweetFox", getStreams: getSweetFoxStreams },
   { tag: "MovieNerds", getStreams: getMovieNerdsStreams },
+  { tag: "Atlantic", getStreams: getAtlanticStreams },
   { tag: "Torbox", getStreams: getTorboxStreams },
 ];
 
@@ -388,7 +389,7 @@ async function resolveStreams(type, rawId, baseUrl) {
         withDeadline(
           p.tag === "Torbox"
             ? p.getStreams(tmdbId, normType, season, episode, imdbId)
-            : p.tag === "MovieNerds" || p.tag === "SweetFox"
+            : p.tag === "MovieNerds" || p.tag === "SweetFox" || p.tag === "Atlantic"
               ? p.getStreams(tmdbId, normType, season, episode, { imdbId })
               : p.getStreams(tmdbId, normType, season, episode),
           p.tag === "Cinejoy" ? CINEJOY_PROVIDER_DEADLINE_MS : p.tag === "VidLink" ? VIDLINK_PROVIDER_DEADLINE_MS : p.tag === "Movy" ? MOVY_PROVIDER_DEADLINE_MS : p.tag === "SweetFox" ? SWEETFOX_PROVIDER_DEADLINE_MS : p.tag === "MovieNerds" ? MOVIENERDS_PROVIDER_DEADLINE_MS : p.tag === "Torbox" ? TORBOX_PROVIDER_DEADLINE_MS : p.tag === "7Movies" ? SEVEN_MOVIES_PROVIDER_DEADLINE_MS : PROVIDER_DEADLINE_MS,
