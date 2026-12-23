@@ -104,7 +104,7 @@ const MANIFEST = {
   id: "community.directstreamsproviders",
   version: "1.1.0",
   name: "DD-Sremio 4K Lab",
-  description: "🟢 4K Lab provider test: RiveStream, FrameXTV, and MovieNerds.",
+  description: "🟢 4K Lab provider test: RiveStream, FrameXTV, MovieBox, MovieNerds, Cinefork, CinemaOS, and PressPlay.",
   resources: ["stream", "subtitles"],
   types: ["movie", "series"],
   idPrefixes: ["tt", "tmdb:"],
@@ -119,6 +119,7 @@ const MANIFEST = {
 const PROVIDERS = [
   { tag: "RiveStream", getStreams: getRiveStreamStreams },
   { tag: "FrameXTV", getStreams: getFrameXTVStreams },
+  { tag: "MovieBox", getStreams: require("../moviebox/index").getStreams },
   { tag: "MovieNerds", getStreams: getMovieNerdsStreams },
   { tag: "Cinefork", getStreams: getCineforkStreams },
   { tag: "CinemaOS", getStreams: getCinemaOSStreams },
@@ -315,7 +316,7 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   const isMovieNerds = providerTag === "MovieNerds";
   const isAtlantic = providerTag === "Atlantic";
   const isArrowTV = providerTag === "ArrowTV";
-  const isLabServerProvider = providerTag === "RiveStream" || providerTag === "FrameXTV";
+  const isLabServerProvider = providerTag === "RiveStream" || providerTag === "FrameXTV" || providerTag === "MovieBox";
 
   const cinejoyServer = isCinejoy
     ? String(s.name || "")
