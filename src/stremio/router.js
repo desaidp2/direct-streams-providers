@@ -39,6 +39,7 @@ const { getStreams: get4KHDHubStreams } = require("../4khdhub/index");
 const { getStreams: getHDPlay4uStreams } = require("../hdplay4u/index");
 const { getStreams: getDahmerMoviesStreams } = require("../dahmermovies/index");
 const { getStreams: getDahmerMoviesTVStreams } = require("../dahmermovies-tv/index");
+const { getStreams: getPlavioHDStreams } = require("../plaviohd/index");
 const { getStreams: get111477Streams } = require("../111477/index");
 const { getStreams: getZxcStreamStreams } = require("../zxcstream/index");
 const { getStreams: getDexterStreams } = require("../dexter/index");
@@ -110,7 +111,7 @@ const MANIFEST = {
   id: "community.directstreamsproviders",
   version: "1.1.0",
   name: "DD-Sremio 4K Lab",
-  description: "🟢 4K Lab provider test: VidRock, 4KHDHub, HDPlay4u, DahmerMovies, DahmerMovies-TV, RiveStream, FrameXTV, VidFast, MovieBox, MovieNerds, Cinefork, CinemaOS, and PressPlay.",
+  description: "🟢 4K Lab provider test: PlavioHD (Movies4u, MoviesDrive, MoviesHunt), VidRock, 4KHDHub, HDPlay4u, DahmerMovies, DahmerMovies-TV, RiveStream, FrameXTV, VidFast, MovieBox, MovieNerds, Cinefork, CinemaOS, and PressPlay.",
   resources: ["stream", "subtitles"],
   types: ["movie", "series"],
   idPrefixes: ["tt", "tmdb:"],
@@ -131,6 +132,7 @@ const PROVIDERS = [
   { tag: "HDPlay4u", getStreams: getHDPlay4uStreams },
   { tag: "DahmerMovies", getStreams: getDahmerMoviesStreams },
   { tag: "DahmerMovies-TV", getStreams: getDahmerMoviesTVStreams },
+  { tag: "PlavioHD", getStreams: getPlavioHDStreams },
   { tag: "MovieBox", getStreams: require("../moviebox/index").getStreams },
   { tag: "MovieNerds", getStreams: getMovieNerdsStreams },
   { tag: "Cinefork", getStreams: getCineforkStreams },
@@ -489,7 +491,7 @@ async function resolveStreams(type, rawId, baseUrl) {
         withDeadline(
           (p.tag === "Torbox" || p.tag === "111477" || p.tag === "ZXCStream")
             ? p.getStreams(tmdbId, normType, season, episode, imdbId)
-            : p.tag === "MovieBox"
+            : p.tag === "MovieBox" || p.tag === "PlavioHD"
               ? p.getStreams(tmdbId, normType, season, episode, imdbId)
               : p.tag === "MovieNerds" || p.tag === "Cinefork" || p.tag === "CinemaOS" || p.tag === "PressPlay" || p.tag === "SweetFox" || p.tag === "Atlantic" || p.tag === "ArrowTV"
               ? p.getStreams(tmdbId, normType, season, episode, { imdbId })
