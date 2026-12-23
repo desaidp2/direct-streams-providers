@@ -403,8 +403,28 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
     : /\\b(?:576|480|360)P?\\b/.test(allQualityText) ? "📼" : "📺";
   const newLabSizeLabel = formatTorboxSize(torboxSizeBytes(s));
   const newLabDetails = `${newLabProviderIcon} ${providerTag.toUpperCase()}  •  ${newLabQualityIcon} ${qualityLabel}${newLabSizeLabel ? "  •  📦 " + newLabSizeLabel : ""}  •  ${String(s.title || s.name || "STREAM").trim()}`;
-  const displayTitle = isNewLabProvider && !s.externalUrl
-    ? newLabDetails + subCount
+  // 4KHDHub supplies a structured release card in title/description. Present its
+  // useful release metadata compactly rather than repeating the full card text.
+  const hubRawTitle = String(s.title || s.name || "STREAM");
+  const hubPrimaryLine = (hubRawTitle.split(/\s+📄\s+/)[0] || hubRawTitle).trim();
+  const hubQuality = /4K|2160|UHD/i.test(String(s.quality || hubRawTitle)) ? "💎 4K UHD"
+    : /1080|FHD/i.test(String(s.quality || hubRawTitle)) ? "⭐ 1080p FHD"
+    : /720/i.test(String(s.quality || hubRawTitle)) ? "🎥 720p HD"
+    : String(s.quality || "AUTO").toUpperCase();
+  const hubTags = [
+    /\bREMUX\b/i.test(hubRawTitle) ? "REMUX" : /\bBluRay\b/i.test(hubRawTitle) ? "BluRay" : /\bWEB-?DL\b/i.test(hubRawTitle) ? "WEB-DL" : /\bHDTV\b/i.test(hubRawTitle) ? "HDTV" : "",
+    /\b(?:HEVC|x265|H\.?265)\b/i.test(hubRawTitle) ? "HEVC" : /\b(?:x264|H\.?264|AVC)\b/i.test(hubRawTitle) ? "x264" : "",
+    /\bDolby Vision\b/i.test(hubRawTitle) ? "Dolby Vision" : /\bHDR10\+?\b/i.test(hubRawTitle) ? "HDR" : "",
+    /\bAtmos\b/i.test(hubRawTitle) ? "Atmos" : /\bTrueHD\b/i.test(hubRawTitle) ? "TrueHD" : /\bDTS-?HD\b/i.test(hubRawTitle) ? "DTS-HD" : /\b(?:DDP|DD\+|EAC3)\b/i.test(hubRawTitle) ? "DDP" : "",
+  ].filter(Boolean);
+  const hubSize = String(s.size || "").trim() || (hubRawTitle.match(/\b[\d.]+\s*[GM]B\b/i) || [])[0] || "";
+  const hubServer = /PixelServer/i.test(hubRawTitle) ? "PixelServer" : /Direct R2/i.test(hubRawTitle) ? "Direct R2" : /ZipDisk/i.test(hubRawTitle) ? "ZipDisk" : /\bFSL\b/i.test(hubRawTitle) ? "FSL" : "";
+  const hubDetails = "💎 4KHDHUB  •  " + hubQuality + (hubTags.length ? "  •  " + hubTags.join(" • ") : "") + (hubSize ? "  •  📦 " + hubSize : "") + (hubServer ? "  •  🔗 " + hubServer : "");
+  const hubFormattedTitle = hubPrimaryLine + "\n" + hubDetails;
+  const displayTitle = providerTag === "4KHDHub" && !s.externalUrl
+    ? hubFormattedTitle + subCount
+    : isNewLabProvider && !s.externalUrl
+      ? newLabDetails + subCount
     : (isCinejoy || isShuttleTV) && !s.externalUrl
     ? cinejoyDetails + subCount
     : isLabServerProvider && !s.externalUrl
