@@ -117,51 +117,6 @@ const server = http.createServer(async (req, res) => {
 
   console.log(`[HTTP] ${req.method} ${pathname}`);
 
-  // Temporary, fixed-target upstream diagnostics for the isolated 4K Lab.
-  // Remove this route after the one-off investigation is complete.
-  if (pathname === "/__diagnostics/upstream-check-4klab") {
-    const probes = [
-      { name: "FrameXTV official community API", url: "https://api.framextv.tech/api/stream?id=27205&type=movie", headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36", "Accept": "application/json", "Origin": "https://framextv.xyz", "Referer": "https://framextv.xyz/" } },
-      { name: "FrameXTV current configured API", url: "https://api.framextv.app/api/providers", headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36", "Accept": "application/json", "Origin": "https://framextv.app", "Referer": "https://framextv.app/" } },
-      { name: "FrameXTV current fallback API", url: "https://edge1.framextv.fun/api/providers", headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36", "Accept": "application/json", "Origin": "https://framextv.fun", "Referer": "https://framextv.fun/" } },
-      { name: "ShuttleTV CineSrc homepage", url: "https://cinesrc.st/", headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36", "Accept": "text/html,application/xhtml+xml" } },
-      { name: "ShuttleTV CineSrc embed", url: "https://cinesrc.st/embed/movie/27205", headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36", "Accept": "text/html,application/xhtml+xml", "Referer": "https://cinesrc.st/" } },
-      { name: "7Movies Cinrift homepage", url: "https://7movies.ac/", headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36", "Accept": "text/html,application/xhtml+xml" } },
-      { name: "7Movies Cinrift search", url: "https://7movies.ac/api/search?v=3&q=Inception", headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36", "Accept": "application/json", "Referer": "https://7movies.ac/" } },
-      { name: "7Movies Cinrift watch page", url: "https://7movies.ac/movie/27205/watch", headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36", "Accept": "text/html,application/xhtml+xml", "Referer": "https://7movies.ac/" } },
-      { name: "Vidrift player host", url: "https://embed.vidrift.net/", headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36", "Accept": "text/html,application/xhtml+xml" } }
-    ];
-    const results = await Promise.all(probes.map(async (probe) => {
-      const controller = new AbortController();
-      const started = Date.now();
-      const timer = setTimeout(() => controller.abort(), 12000);
-      try {
-        const response = await fetch(probe.url, { method: "GET", headers: probe.headers, redirect: "follow", signal: controller.signal });
-        const body = await response.text();
-        const sample = body.slice(0, 240).replace(/[\\r\\n\\t]+/g, " ").replace(/\\s{2,}/g, " ").trim();
-        const lower = body.slice(0, 20000).toLowerCase();
-        return {
-          name: probe.name,
-          status: response.status,
-          ok: response.ok,
-          finalUrl: response.url,
-          contentType: response.headers.get("content-type") || "",
-          bytes: Buffer.byteLength(body),
-          elapsedMs: Date.now() - started,
-          challengeLikely: /just a moment|cf-chl-|cloudflare|verify you are human|checking your browser|attention required/.test(lower),
-          sample
-        };
-      } catch (error) {
-        return { name: probe.name, error: error && error.name === "AbortError" ? "timeout" : String(error && error.message || error), elapsedMs: Date.now() - started };
-      } finally {
-        clearTimeout(timer);
-      }
-    }));
-    res.writeHead(200, { ...CORS_HEADERS, "Content-Type": "application/json", "Cache-Control": "no-store" });
-    res.end(JSON.stringify({ diagnostic: "4K Lab fixed upstream probes", generatedAt: new Date().toISOString(), results }));
-    return;
-  }
-
   if (pathname === "/health") {
     res.writeHead(200, { ...CORS_HEADERS, "Content-Type": "application/json", "Cache-Control": "no-store" });
     res.end(JSON.stringify({ status: "ok", service: "direct-streams-stremio", version: "1.1.0" }));
