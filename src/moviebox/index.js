@@ -129,8 +129,8 @@ async function getConfiguredAddonStreams(tmdbId, mediaType, season, episode, imd
   }
 }
 
-async function getStreams(tmdbId, mediaType, season, episode) {
-  const configuredStreams = await getConfiguredAddonStreams(tmdbId, mediaType, season, episode, arguments[4]);
+async function getStreams(tmdbId, mediaType, season, episode, imdbId) {
+  const configuredStreams = await getConfiguredAddonStreams(tmdbId, mediaType, season, episode, imdbId);
   if (configuredStreams.length) return configuredStreams;
   const token = String(process.env.PENGUPLAY_AUTH_TOKEN || "").trim();
   if (!token) {
