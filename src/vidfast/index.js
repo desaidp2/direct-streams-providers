@@ -6,7 +6,7 @@ const { promisify } = require("node:util");
 
 const execFileAsync = promisify(execFile);
 const RUNNER = path.join(__dirname, "vidfast_runner.mjs");
-const TIMEOUT_MS = Number(process.env.VIDFAST_TIMEOUT_MS || 125000);
+const TIMEOUT_MS = Number(process.env.VIDFAST_TIMEOUT_MS || 55000);
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36";
 
 function pageUrl(tmdbId, mediaType, season, episode) {
