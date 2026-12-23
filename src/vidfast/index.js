@@ -40,6 +40,8 @@ async function getStreams(tmdbId, mediaType, season, episode) {
       Referer: url,
       Origin: "https://vidfast.vc",
     };
+    const quality = String(payload.quality || "Auto");
+    const resolution = String(payload.resolution || "");
     const subtitles = (Array.isArray(payload.subtitles) ? payload.subtitles : [])
       .filter(item => item && /^https?:\/\//i.test(String(item.url || "")))
       .slice(0, 80)
@@ -52,8 +54,8 @@ async function getStreams(tmdbId, mediaType, season, episode) {
     console.info("[VidFast] Resolved " + mediaType + ":" + tmdbId + " through original player runner");
     return [{
       name: "VidFast - Player resolver",
-      title: "Auto HLS - Player fallback",
-      quality: "Auto",
+      title: quality + (resolution ? " (" + resolution + ")" : "") + " - HLS Player",
+      quality,
       url: streamUrl,
       headers,
       behaviorHints: { notWebReady: true, proxyHeaders: { request: headers } },
