@@ -60,7 +60,7 @@ async function getConfiguredAddonStreams(tmdbId, mediaType, season, episode, imd
         return [];
       }
       manifest = await response.json();
-      if (!manifest || !Array.isArray(manifest.resources) || !manifest.resources.includes("stream")) return [];
+      if (!manifest || !Array.isArray(manifest.resources) || !manifest.resources.some((resource) => resource === "stream" || (resource && resource.name === "stream"))) return [];
       configuredManifestCache = { url: manifestUrl, expiresAt: Date.now() + 5 * 60 * 1000, manifest };
     }
 
@@ -105,7 +105,7 @@ async function getConfiguredAddonStreams(tmdbId, mediaType, season, episode, imd
         const headers = row.behaviorHints && row.behaviorHints.proxyHeaders && row.behaviorHints.proxyHeaders.request || {};
         output.push({
           name: String(row.name || "MovieBox"),
-          title: String(row.title || row.description || (quality + " • " + formatOf(row.url, row.title))),
+          title: String(row.title || row.description || (quality + " • MovieBox stream")),
           ...(typeof row.url === "string" ? { url: row.url } : {}),
           ...(typeof row.externalUrl === "string" ? { externalUrl: row.externalUrl } : {}),
           quality,
