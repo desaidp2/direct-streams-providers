@@ -34,6 +34,11 @@ const { getStreams: getMappleStreams } = require("../mapple/index");
 const { getStreams: getRiveStreamStreams } = require("../rivestream/index");
 const { getStreams: getFrameXTVStreams } = require("../framextv/index");
 const { getStreams: getVidFastStreams } = require("../vidfast/index");
+const { getStreams: getVidRockStreams } = require("../vidrock/index");
+const { getStreams: get4KHDHubStreams } = require("../4khdhub/index");
+const { getStreams: getHDPlay4uStreams } = require("../hdplay4u/index");
+const { getStreams: getDahmerMoviesStreams } = require("../dahmermovies/index");
+const { getStreams: getDahmerMoviesTVStreams } = require("../dahmermovies-tv/index");
 const { getStreams: get111477Streams } = require("../111477/index");
 const { getStreams: getZxcStreamStreams } = require("../zxcstream/index");
 const { getStreams: getDexterStreams } = require("../dexter/index");
@@ -105,7 +110,7 @@ const MANIFEST = {
   id: "community.directstreamsproviders",
   version: "1.1.0",
   name: "DD-Sremio 4K Lab",
-  description: "🟢 4K Lab provider test: RiveStream, FrameXTV, VidFast, MovieBox, MovieNerds, Cinefork, CinemaOS, and PressPlay.",
+  description: "🟢 4K Lab provider test: VidRock, 4KHDHub, HDPlay4u, DahmerMovies, DahmerMovies-TV, RiveStream, FrameXTV, VidFast, MovieBox, MovieNerds, Cinefork, CinemaOS, and PressPlay.",
   resources: ["stream", "subtitles"],
   types: ["movie", "series"],
   idPrefixes: ["tt", "tmdb:"],
@@ -121,6 +126,11 @@ const PROVIDERS = [
   { tag: "RiveStream", getStreams: getRiveStreamStreams },
   { tag: "FrameXTV", getStreams: getFrameXTVStreams },
   { tag: "VidFast", getStreams: getVidFastStreams },
+  { tag: "VidRock", getStreams: getVidRockStreams },
+  { tag: "4KHDHub", getStreams: get4KHDHubStreams },
+  { tag: "HDPlay4u", getStreams: getHDPlay4uStreams },
+  { tag: "DahmerMovies", getStreams: getDahmerMoviesStreams },
+  { tag: "DahmerMovies-TV", getStreams: getDahmerMoviesTVStreams },
   { tag: "MovieBox", getStreams: require("../moviebox/index").getStreams },
   { tag: "MovieNerds", getStreams: getMovieNerdsStreams },
   { tag: "Cinefork", getStreams: getCineforkStreams },
@@ -152,6 +162,10 @@ const MAPPLE_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(proces
 const RIVESTREAM_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.RIVESTREAM_PROVIDER_DEADLINE_MS || 30000));
 const FRAMEXTV_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.FRAMEX_PROVIDER_DEADLINE_MS || 45000));
 const VIDFAST_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.VIDFAST_PROVIDER_DEADLINE_MS || 60000));
+const VIDROCK_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.VIDROCK_PROVIDER_DEADLINE_MS || 55000));
+const FOURKHDHUB_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.FOURKHDHUB_PROVIDER_DEADLINE_MS || 55000));
+const HDPLAY4U_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.HDPLAY4U_PROVIDER_DEADLINE_MS || 35000));
+const DAHMER_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.DAHMER_PROVIDER_DEADLINE_MS || 25000));
 const DEXTER_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.DEXTER_PROVIDER_DEADLINE_MS || 18000));
 const CINEVOOD_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.CINEVOOD_PROVIDER_DEADLINE_MS || 30000));
 const SEVEN_MOVIES_PROVIDER_DEADLINE_MS = Math.max(PROVIDER_DEADLINE_MS, Number(process.env.SEVEN_MOVIES_PROVIDER_DEADLINE_MS || 18000));
@@ -442,7 +456,7 @@ async function resolveStreams(type, rawId, baseUrl) {
             : p.tag === "MovieNerds" || p.tag === "Cinefork" || p.tag === "CinemaOS" || p.tag === "PressPlay" || p.tag === "SweetFox" || p.tag === "Atlantic" || p.tag === "ArrowTV"
               ? p.getStreams(tmdbId, normType, season, episode, { imdbId })
               : p.getStreams(tmdbId, normType, season, episode),
-          p.tag === "Cinejoy" ? CINEJOY_PROVIDER_DEADLINE_MS : p.tag === "VidLink" ? VIDLINK_PROVIDER_DEADLINE_MS : p.tag === "Movy" ? MOVY_PROVIDER_DEADLINE_MS : p.tag === "SweetFox" ? SWEETFOX_PROVIDER_DEADLINE_MS : p.tag === "MovieNerds" ? MOVIENERDS_PROVIDER_DEADLINE_MS : p.tag === "CinemaOS" ? CINEMAOS_PROVIDER_DEADLINE_MS : p.tag === "ArrowTV" ? ARROWTV_PROVIDER_DEADLINE_MS : p.tag === "Vidy" ? VIDY_PROVIDER_DEADLINE_MS : p.tag === "CineLite" ? CINELITE_PROVIDER_DEADLINE_MS : p.tag === "PopcornMovies" ? POPCORN_PROVIDER_DEADLINE_MS : p.tag === "Vivarium" ? VIVARIUM_PROVIDER_DEADLINE_MS : p.tag === "fprime" ? FPRIME_PROVIDER_DEADLINE_MS : p.tag === "Mapple" ? MAPPLE_PROVIDER_DEADLINE_MS : p.tag === "RiveStream" ? RIVESTREAM_PROVIDER_DEADLINE_MS : p.tag === "FrameXTV" ? FRAMEXTV_PROVIDER_DEADLINE_MS : p.tag === "VidFast" ? VIDFAST_PROVIDER_DEADLINE_MS : p.tag === "Dexter" ? DEXTER_PROVIDER_DEADLINE_MS : p.tag === "CineVood" ? CINEVOOD_PROVIDER_DEADLINE_MS : p.tag === "Torbox" ? TORBOX_PROVIDER_DEADLINE_MS : p.tag === "7Movies" ? SEVEN_MOVIES_PROVIDER_DEADLINE_MS : p.tag === "ShuttleTV" ? Math.max(10000, Number(process.env.SHUTTLETV_PROVIDER_DEADLINE_MS || 18000)) : PROVIDER_DEADLINE_MS,
+          p.tag === "Cinejoy" ? CINEJOY_PROVIDER_DEADLINE_MS : p.tag === "VidLink" ? VIDLINK_PROVIDER_DEADLINE_MS : p.tag === "Movy" ? MOVY_PROVIDER_DEADLINE_MS : p.tag === "SweetFox" ? SWEETFOX_PROVIDER_DEADLINE_MS : p.tag === "MovieNerds" ? MOVIENERDS_PROVIDER_DEADLINE_MS : p.tag === "CinemaOS" ? CINEMAOS_PROVIDER_DEADLINE_MS : p.tag === "ArrowTV" ? ARROWTV_PROVIDER_DEADLINE_MS : p.tag === "Vidy" ? VIDY_PROVIDER_DEADLINE_MS : p.tag === "CineLite" ? CINELITE_PROVIDER_DEADLINE_MS : p.tag === "PopcornMovies" ? POPCORN_PROVIDER_DEADLINE_MS : p.tag === "Vivarium" ? VIVARIUM_PROVIDER_DEADLINE_MS : p.tag === "fprime" ? FPRIME_PROVIDER_DEADLINE_MS : p.tag === "Mapple" ? MAPPLE_PROVIDER_DEADLINE_MS : p.tag === "RiveStream" ? RIVESTREAM_PROVIDER_DEADLINE_MS : p.tag === "FrameXTV" ? FRAMEXTV_PROVIDER_DEADLINE_MS : p.tag === "VidFast" ? VIDFAST_PROVIDER_DEADLINE_MS : p.tag === "VidRock" ? VIDROCK_PROVIDER_DEADLINE_MS : p.tag === "4KHDHub" ? FOURKHDHUB_PROVIDER_DEADLINE_MS : p.tag === "HDPlay4u" ? HDPLAY4U_PROVIDER_DEADLINE_MS : (p.tag === "DahmerMovies" || p.tag === "DahmerMovies-TV") ? DAHMER_PROVIDER_DEADLINE_MS : p.tag === "Dexter" ? DEXTER_PROVIDER_DEADLINE_MS : p.tag === "CineVood" ? CINEVOOD_PROVIDER_DEADLINE_MS : p.tag === "Torbox" ? TORBOX_PROVIDER_DEADLINE_MS : p.tag === "7Movies" ? SEVEN_MOVIES_PROVIDER_DEADLINE_MS : p.tag === "ShuttleTV" ? Math.max(10000, Number(process.env.SHUTTLETV_PROVIDER_DEADLINE_MS || 18000)) : PROVIDER_DEADLINE_MS,
           p.tag
         )
       )
