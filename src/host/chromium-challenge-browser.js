@@ -388,4 +388,4 @@ async function close() {
   if (ctx) await ctx.close().catch(() => {});
 }
 
-module.exports = { execute, warmUp, resetKeptPages, close, getCookies, getUserAgent };
+module.exports = { execute, captureMedia, warmUp, resetKeptPages, close, getCookies, getUserAgent };
