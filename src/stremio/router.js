@@ -514,23 +514,19 @@ async function resolveStreams(type, rawId, baseUrl) {
       }
     }
 
-    const displayRank = (title) => {
-      const value = String(title || "").toUpperCase();
-      if (/\\b(?:4K|2160P?)\\b/.test(value)) return 0;
-      if (/\\b(?:1080P?|FHD)\\b|FULL[ -]?HD/.test(value)) return 1;
-      if (/\\b(?:720P?|HD)\\b/.test(value)) return 2;
-      if (/\\b(?:576|480|360)P?\\b/.test(value)) return 3;
-      return 4;
+    // Smart Play ordering: put the best advertised resolution first, then FHD.
+    // Keep every candidate so Stremio can still offer alternatives if a source fails.
+    // This ranks streams; Stremio itself controls whether playback starts automatically.
+    const displayRank = (stream) => {
+      const value = [stream && stream.title, stream && stream.name].filter(Boolean).join(" ").toUpperCase();
+      if (/\b(?:4K|2160P?)\b|\bUHD\b/.test(value)) return 0;
+      if (/\b1440P?\b|\bQHD\b/.test(value)) return 1;
+      if (/\b(?:1080P?|FHD)\b|FULL[ -]?HD/.test(value)) return 2;
+      if (/\b720P?\b|\bHD\b/.test(value)) return 3;
+      if (/\b(?:576|480|360)P?\b|\bSD\b/.test(value)) return 4;
+      return 5;
     };
-    const displaySize = (title) => {
-      const match = String(title || "").match(/([\\d.]+)\\s*(TB|GB|MB|KB)\\b/i);
-      if (!match) return Number.POSITIVE_INFINITY;
-      const amount = Number(match[1]);
-      const unit = match[2].toUpperCase();
-      const factor = ({ KB: 1, MB: 1024, GB: 1024 ** 2, TB: 1024 ** 3 })[unit];
-      return amount * factor;
-    };
-    streams.sort((a, b) => displayRank(a.title) - displayRank(b.title) || displaySize(a.title) - displaySize(b.title));
+    streams.sort((a, b) => displayRank(a) - displayRank(b));
     return { streams };
   } catch (err) {
     console.error("[StremioRouter] Error resolving streams:", err);
