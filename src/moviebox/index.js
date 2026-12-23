@@ -32,7 +32,106 @@ function subtitleRows(rows) {
   }));
 }
 
+
+let configuredManifestCache = { url: "", expiresAt: 0, manifest: null };
+
+async function getConfiguredAddonStreams(tmdbId, mediaType, season, episode, imdbId) {
+  const manifestUrl = String(process.env.MOVIEBOX_ADDON_MANIFEST_URL || "").trim();
+  if (!manifestUrl) return [];
+  let parsed;
+  try {
+    parsed = new URL(manifestUrl);
+    if (parsed.protocol !== "https:" || !/\/manifest\.json$/i.test(parsed.pathname)) return [];
+  } catch (_) { return []; }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    let manifest = configuredManifestCache.url === manifestUrl &&
+      configuredManifestCache.expiresAt > Date.now()
+      ? configuredManifestCache.manifest : null;
+    if (!manifest) {
+      const response = await fetch(manifestUrl, {
+        headers: { "User-Agent": UA, "Accept": "application/json" },
+        signal: controller.signal
+      });
+      if (!response.ok) {
+        console.warn("[MovieBox] Configured addon manifest returned HTTP " + response.status);
+        return [];
+      }
+      manifest = await response.json();
+      if (!manifest || !Array.isArray(manifest.resources) || !manifest.resources.includes("stream")) return [];
+      configuredManifestCache = { url: manifestUrl, expiresAt: Date.now() + 5 * 60 * 1000, manifest };
+    }
+
+    const types = Array.isArray(manifest.types) ? manifest.types : [];
+    const type = mediaType === "tv" || mediaType === "series"
+      ? (types.includes("series") ? "series" : "tv") : "movie";
+    if (!types.includes(type) && !(type === "tv" && types.includes("series"))) return [];
+
+    const prefixes = Array.isArray(manifest.idPrefixes) ? manifest.idPrefixes : [];
+    let ids = [];
+    if (prefixes.some((p) => p === "tt") && imdbId) ids.push(imdbId);
+    if (prefixes.some((p) => p === "tmdb:")) ids.push("tmdb:" + String(tmdbId));
+    if (!ids.length) {
+      if (imdbId) ids.push(imdbId);
+      ids.push("tmdb:" + String(tmdbId));
+    }
+    const uniqueIds = [...new Set(ids)];
+    const streamBase = new URL(manifestUrl);
+    streamBase.pathname = streamBase.pathname.replace(/manifest\.json$/i, "");
+    const output = [];
+    for (const id of uniqueIds) {
+      const routeType = type === "tv" ? "series" : type;
+      const streamUrl = new URL(streamBase.toString());
+      streamUrl.pathname += "stream/" + routeType + "/" + encodeURIComponent(
+        routeType === "series" && season != null && episode != null
+          ? id.split(":")[0] + ":" + season + ":" + episode
+          : id
+      ) + ".json";
+      const streamResponse = await fetch(streamUrl.toString(), {
+        headers: { "User-Agent": UA, "Accept": "application/json" },
+        signal: controller.signal
+      });
+      if (!streamResponse.ok) continue;
+      const payload = await streamResponse.json();
+      const rows = Array.isArray(payload) ? payload : Array.isArray(payload && payload.streams) ? payload.streams : [];
+      for (const row of rows) {
+        if (!row || (typeof row.url !== "string" && typeof row.externalUrl !== "string")) continue;
+        const rawText = [row.name, row.title, row.description, row.behaviorHints && row.behaviorHints.filename]
+          .filter(Boolean).join(" ");
+        const qualityMatch = rawText.match(/\b(2160p|4k|1440p|1080p|720p|480p|360p)\b/i);
+        const quality = qualityMatch ? (/^4k$/i.test(qualityMatch[1]) ? "2160p" : qualityMatch[1].toLowerCase()) : "Auto";
+        const headers = row.behaviorHints && row.behaviorHints.proxyHeaders && row.behaviorHints.proxyHeaders.request || {};
+        output.push({
+          name: String(row.name || "MovieBox"),
+          title: String(row.title || row.description || (quality + " • " + formatOf(row.url, row.title))),
+          ...(typeof row.url === "string" ? { url: row.url } : {}),
+          ...(typeof row.externalUrl === "string" ? { externalUrl: row.externalUrl } : {}),
+          quality,
+          headers,
+          subtitles: Array.isArray(row.subtitles) ? row.subtitles.map((sub) => ({
+            url: sub.url, language: sub.lang || sub.language || sub.name, name: sub.name || sub.lang || "Subtitle"
+          })) : [],
+          ...(row.behaviorHints ? { behaviorHints: row.behaviorHints } : {})
+        });
+      }
+      if (output.length) break;
+    }
+    console.log("[MovieBox] Configured addon returned " + output.length + " stream(s).");
+    return output;
+  } catch (error) {
+    console.warn("[MovieBox] Configured addon request failed: " +
+      (error && error.name === "AbortError" ? "request timed out" : String(error && error.message || error)));
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function getStreams(tmdbId, mediaType, season, episode) {
+  const configuredStreams = await getConfiguredAddonStreams(tmdbId, mediaType, season, episode, arguments[4]);
+  if (configuredStreams.length) return configuredStreams;
   const token = String(process.env.PENGUPLAY_AUTH_TOKEN || "").trim();
   if (!token) {
     if (!global.__movieboxTokenWarning) {
