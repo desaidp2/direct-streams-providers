@@ -334,6 +334,7 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   const isAtlantic = providerTag === "Atlantic";
   const isArrowTV = providerTag === "ArrowTV";
   const isLabServerProvider = providerTag === "RiveStream" || providerTag === "FrameXTV" || providerTag === "VidFast" || providerTag === "MovieBox";
+  const isNewLabProvider = ["VidRock", "4KHDHub", "HDPlay4u", "DahmerMovies", "DahmerMovies-TV"].includes(providerTag);
 
   const cinejoyServer = isCinejoy
     ? String(s.name || "")
@@ -362,7 +363,13 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
     : /\\b720P?\\b|\\bHD\\b/.test(torboxQualityText) ? "HD 720P"
     : /\\b(576|480|360)P?\\b/.test(torboxQualityText) ? (torboxQualityText.match(/\\b(576|480|360)P?\\b/) || [])[0]
     : "";
-  const qualityLabel = s.quality ? String(s.quality).toUpperCase() : (resolutionLabel || torboxDetectedQuality || "AUTO");
+  const allQualityText = [s.quality, s.resolution, s.title, s.name].filter(Boolean).join(" ").toUpperCase();
+  const detectedQualityLabel = /\\b(?:4K|2160P?)\\b/.test(allQualityText) ? "4K"
+    : /\\b(?:1080P?|FHD)\\b|FULL[ -]?HD/.test(allQualityText) ? "FHD 1080P"
+    : /\\b(?:720P?|HD)\\b/.test(allQualityText) ? "HD 720P"
+    : /\\b(?:576|480|360)P?\\b/.test(allQualityText) ? (allQualityText.match(/\\b(?:576|480|360)P?\\b/) || [])[0]
+    : "";
+  const qualityLabel = s.quality ? String(s.quality).toUpperCase() : (resolutionLabel || detectedQualityLabel || "AUTO");
   const movyServerName = String(s.name || "").replace(/^Movy\s*/i, "").replace(/\s*-\s*(?:4K|\d{3,4}p|Auto|Unknown).*$/i, "").trim();
   const movyIcon = ({ miami: "🌴", boise: "🏔️", delhi: "🇮🇳" })[movyServerName.toLowerCase().split(/\s+/)[0]] || "🎬";
   const movyQualityIcon = /4K/i.test(qualityLabel) || Number.parseInt(qualityLabel, 10) >= 2160 ? "💎" : Number.parseInt(qualityLabel, 10) >= 1080 ? "⭐" : "🎥";
@@ -377,7 +384,7 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
     : /720|\\bHD\\b|576|480|360/i.test(torboxQualityText) ? "🎥" : "📺";
   const torboxSizeLabel = formatTorboxSize(torboxSizeBytes(s));
   const torboxDetails = `${torboxSourceName ? torboxSourceName.toUpperCase() + "  •  " : ""}TORBOX  •  ${torboxQualityIcon} ${qualityLabel}${torboxSizeLabel ? "  •  📦 " + torboxSizeLabel : ""}`;
-  const displayName = isCinejoy ? "🎬 Cinejoy" : isLabServerProvider ? `🎬 ${providerTag}` : isShuttleTV ? "📺 ShuttleTV" : isVidLink ? "🎬 VidLink" : isMovy ? "🎬 Movy" : isMovieNerds ? "🎬 MovieNerds" : isAtlantic ? "🌊 Atlantic" : isArrowTV ? "🏹 ArrowTV" : isTorbox ? "🎬 Torbox" : "[DirectStreams] · " + (s.name || providerTag);
+  const displayName = isCinejoy ? "🎬 Cinejoy" : (isLabServerProvider || isNewLabProvider) ? `🎬 ${providerTag}` : isShuttleTV ? "📺 ShuttleTV" : isVidLink ? "🎬 VidLink" : isMovy ? "🎬 Movy" : isMovieNerds ? "🎬 MovieNerds" : isAtlantic ? "🌊 Atlantic" : isArrowTV ? "🏹 ArrowTV" : isTorbox ? "🎬 Torbox" : "[DirectStreams] · " + (s.name || providerTag);
   const movyDetails = `${movyIcon} ${movyServerName.toUpperCase()}  •  ${movyQualityIcon} ${qualityLabel}  •  🎞️ HLS`;
   const vidlinkQualityIcon = /4K|2160|1440/i.test(qualityLabel) ? "💎"
     : /1080|FHD/i.test(qualityLabel) ? "⭐" : "🎥";
@@ -389,7 +396,16 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   const atlanticDetails = `🌊 ${atlanticServer ? atlanticServer.toUpperCase() + "  •  " : ""}ATLANTIC  •  🎞️ HLS`;
   const arrowServer = String(s.name || "").replace(/^ArrowTV\\s*[-·|]?\\s*/i, "").trim();
   const arrowDetails = `🏹 ${arrowServer ? arrowServer.toUpperCase() + "  •  " : ""}ARROTV  •  ${movieNerdsQualityIcon} ${qualityLabel}  •  🎞️ HLS`;
-  const displayTitle = (isCinejoy || isShuttleTV) && !s.externalUrl
+  const newLabProviderIcon = ({ VidRock: "🪨", "4KHDHub": "💎", HDPlay4u: "▶️", DahmerMovies: "🎞️", "DahmerMovies-TV": "📺" })[providerTag] || "🎬";
+  const newLabQualityIcon = /\\b(?:4K|2160P?)\\b/.test(allQualityText) ? "💎"
+    : /\\b(?:1080P?|FHD)\\b|FULL[ -]?HD/.test(allQualityText) ? "⭐"
+    : /\\b(?:720P?|HD)\\b/.test(allQualityText) ? "🎥"
+    : /\\b(?:576|480|360)P?\\b/.test(allQualityText) ? "📼" : "📺";
+  const newLabSizeLabel = formatTorboxSize(torboxSizeBytes(s));
+  const newLabDetails = `${newLabProviderIcon} ${providerTag.toUpperCase()}  •  ${newLabQualityIcon} ${qualityLabel}${newLabSizeLabel ? "  •  📦 " + newLabSizeLabel : ""}  •  ${String(s.title || s.name || "STREAM").trim()}`;
+  const displayTitle = isNewLabProvider && !s.externalUrl
+    ? newLabDetails + subCount
+    : (isCinejoy || isShuttleTV) && !s.externalUrl
     ? cinejoyDetails + subCount
     : isLabServerProvider && !s.externalUrl
       ? labServerDetails + subCount
@@ -498,6 +514,23 @@ async function resolveStreams(type, rawId, baseUrl) {
       }
     }
 
+    const displayRank = (title) => {
+      const value = String(title || "").toUpperCase();
+      if (/\\b(?:4K|2160P?)\\b/.test(value)) return 0;
+      if (/\\b(?:1080P?|FHD)\\b|FULL[ -]?HD/.test(value)) return 1;
+      if (/\\b(?:720P?|HD)\\b/.test(value)) return 2;
+      if (/\\b(?:576|480|360)P?\\b/.test(value)) return 3;
+      return 4;
+    };
+    const displaySize = (title) => {
+      const match = String(title || "").match(/([\\d.]+)\\s*(TB|GB|MB|KB)\\b/i);
+      if (!match) return Number.POSITIVE_INFINITY;
+      const amount = Number(match[1]);
+      const unit = match[2].toUpperCase();
+      const factor = ({ KB: 1, MB: 1024, GB: 1024 ** 2, TB: 1024 ** 3 })[unit];
+      return amount * factor;
+    };
+    streams.sort((a, b) => displayRank(a.title) - displayRank(b.title) || displaySize(a.title) - displaySize(b.title));
     return { streams };
   } catch (err) {
     console.error("[StremioRouter] Error resolving streams:", err);
