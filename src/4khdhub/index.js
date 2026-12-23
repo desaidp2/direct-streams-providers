@@ -394,48 +394,67 @@ var cheerio3 = cheerio;
 function fetchPageUrl(name, year, isSeries) {
   return __async(this, null, function* () {
     const domain = yield fetchLatestDomain();
-    const searchUrl = `${domain}/?s=${encodeURIComponent(name + " " + year)}`;
-    console.log(`[4KHDHub] Search Request URL: ${searchUrl}`);
-    const html = yield fetchText(searchUrl);
-    if (!html) {
-      console.log("[4KHDHub] Search failed: No HTML response");
-      return null;
-    }
-    const $ = cheerio.load(html);
     const targetType = isSeries ? "Series" : "Movies";
-    console.log(`[4KHDHub] Parsing search results for type: ${targetType}`);
-    const matchingCards = $(".movie-card").filter((_, el) => {
-      const hasFormat = $(el).find(`.movie-card-format:contains("${targetType}")`).length > 0;
-      if (!hasFormat) {
+    const queries = [`${name} ${year || ""}`.trim(), name].filter((q, i, a) => q && a.indexOf(q) === i);
+    const normalizeTitle = (value) => String(value || "")
+      .toLowerCase()
+      .replace(/\[[^\]]*\]/g, " ")
+      .replace(/\b(19|20)\d{2}\b/g, " ")
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim()
+      .replace(/\s+/g, " ");
+    const target = normalizeTitle(name);
+    const targetWords = target.split(" ").filter((word) => word.length > 1);
+    for (const query of queries) {
+      const searchUrl = `${domain}/?s=${encodeURIComponent(query)}`;
+      console.log(`[4KHDHub] Search Request URL: ${searchUrl}`);
+      const html = yield fetchText(searchUrl);
+      if (!html) {
+        console.log("[4KHDHub] Search failed: No HTML response");
+        continue;
       }
-      return hasFormat;
-    }).filter((_, el) => {
-      const metaText = $(el).find(".movie-card-meta").text();
-      const movieCardYear = parseInt(metaText);
-      const yearMatch = !isNaN(movieCardYear) && Math.abs(movieCardYear - year) <= 1;
-      if (!yearMatch) {
-        console.log(`[4KHDHub] Skip: Year mismatch (${movieCardYear} vs ${year}) - ${$(el).find(".movie-card-title").text().trim()}`);
+      const $ = cheerio.load(html);
+      console.log(`[4KHDHub] Parsing search results for type: ${targetType}`);
+      const candidates = [];
+      $(".movie-card").each((_, el) => {
+        const formatText = $(el).find(".movie-card-format").text().trim();
+        if (formatText && !formatText.toLowerCase().includes(targetType.toLowerCase())) return;
+        const titleText = $(el).find(".movie-card-title").text().replace(/\[[^\]]*\]/g, "").trim();
+        if (!titleText) return;
+        const normalized = normalizeTitle(titleText);
+        const words = new Set(normalized.split(" ").filter((word) => word.length > 1));
+        const matchedWords = targetWords.filter((word) => words.has(word)).length;
+        const coverage = targetWords.length ? matchedWords / targetWords.length : 0;
+        const distance = levenshteinDistance(normalized, target);
+        const metaText = $(el).find(".movie-card-meta").text();
+        const yearMatch = metaText.match(/\b(?:19|20)\d{2}\b/);
+        const cardYear = yearMatch ? parseInt(yearMatch[0], 10) : null;
+        if (cardYear && year && Math.abs(cardYear - year) > 1) {
+          console.log(`[4KHDHub] Skip year mismatch (${cardYear} vs ${year}) - ${titleText}`);
+          return;
+        }
+        const titleMatches = normalized === target || normalized.includes(target) ||
+          target.includes(normalized) || coverage >= 0.8 ||
+          distance <= Math.max(3, Math.floor(target.length * 0.16));
+        console.log(`[4KHDHub] Candidate: "${titleText}" (coverage ${matchedWords}/${targetWords.length}, distance ${distance}, year ${cardYear || "unknown"})`);
+        if (!titleMatches) return;
+        let href = $(el).find("a").first().attr("href") || $(el).attr("href");
+        if (href && !href.startsWith("http")) {
+          href = domain + (href.startsWith("/") ? "" : "/") + href;
+        }
+        if (!href) return;
+        const yearPenalty = cardYear && year ? Math.abs(cardYear - year) * 2 : 1;
+        const score = (1 - coverage) * 100 + yearPenalty + Math.max(0, normalized.length - target.length) * 0.05;
+        candidates.push({ href, titleText, score });
+      });
+      candidates.sort((a, b) => a.score - b.score);
+      if (candidates.length) {
+        console.log(`[4KHDHub] Selected match: ${candidates[0].titleText} (${candidates.length} candidate(s))`);
+        return candidates[0].href;
       }
-      return yearMatch;
-    }).filter((_, el) => {
-      const movieCardTitle = $(el).find(".movie-card-title").text().replace(/\[.*?]/g, "").trim();
-      const distance = levenshteinDistance(movieCardTitle.toLowerCase(), name.toLowerCase());
-      const match = distance < 5;
-      console.log(`[4KHDHub] Checking: "${movieCardTitle}" (Dist: ${distance}) vs "${name}"`);
-      return match;
-    }).map((_, el) => {
-      let href = $(el).attr("href");
-      if (href && !href.startsWith("http")) {
-        href = domain + (href.startsWith("/") ? "" : "/") + href;
-      }
-      return href;
-    }).get();
-    if (matchingCards.length === 0) {
-      console.log("[4KHDHub] No matching cards found after filtering");
-    } else {
-      console.log(`[4KHDHub] Found ${matchingCards.length} matching cards`);
+      console.log(`[4KHDHub] No suitable ${targetType} match for query: ${query}`);
     }
-    return matchingCards.length > 0 ? matchingCards[0] : null;
+    return null;
   });
 }
 function resolveRedirectUrl(redirectUrl) {
