@@ -304,81 +304,6 @@ async function warmUp(url) {
   }
 }
 
-/**
- * Capture direct media requests from a provider page. Used by experimental browser-backed
- * providers that need the same request-context headers as the website player.
- */
-async function captureMedia(url, options) {
-  const opts = options || {};
-  const timeoutMs = Math.max(5000, Number(opts.timeoutMs || 30000));
-  const maxWaitMs = Math.max(3000, Number(opts.maxWaitMs || 18000));
-  const ctx = await getContext();
-  await acquireTab();
-  let page = null;
-  const found = new Map();
-  const started = Date.now();
-  try {
-    page = await ctx.newPage();
-    const firstParty = new Set();
-    try {
-      const host = new URL(url).hostname.replace(/^www\\./, "");
-      firstParty.add(host);
-      firstParty.add("www." + host);
-    } catch (_) {}
-    await page.route("**/*", async (route) => {
-      let u;
-      try { u = new URL(route.request().url()); } catch (_) { return route.abort().catch(() => {}); }
-      const host = u.hostname.toLowerCase();
-      const media = /\\.(m3u8|mp4|mpd)(?:$|[?#])|\\/(master|playlist)(?:[/?#]|$)/i.test(u.href);
-      const allowed = firstParty.has(host) || host === "ironwallnet.net" || host.endsWith(".ironwallnet.net") || media;
-      if (allowed) return route.continue().catch(() => {});
-      return route.abort().catch(() => {});
-    });
-    page.on("request", (request) => {
-      const mediaUrl = request.url();
-      if (!/\\.(m3u8|mp4|mpd)(?:$|[?#])|\\/(master|playlist)(?:[/?#]|$)/i.test(mediaUrl)) return;
-      if (/analytics|doubleclick|pixel|\.gif(?:$|[?#])/i.test(mediaUrl)) return;
-      if (!found.has(mediaUrl)) {
-        found.set(mediaUrl, { url: mediaUrl, headers: request.headers() });
-      }
-    });
-    await page.goto(url, { waitUntil: "domcontentloaded", timeout: timeoutMs });
-    const initialWait = Math.min(2500, Math.floor(maxWaitMs / 4));
-    await page.waitForTimeout(initialWait).catch(() => {});
-    if (found.size === 0) {
-      const viewport = page.viewportSize() || { width: 1280, height: 720 };
-      await page.mouse.click(Math.round(viewport.width / 2), Math.round(viewport.height / 2)).catch(() => {});
-    }
-    let lastChange = found.size ? Date.now() : started;
-    let lastCount = found.size;
-    while (Date.now() - started < maxWaitMs) {
-      if (found.size !== lastCount) {
-        lastCount = found.size;
-        lastChange = Date.now();
-      }
-      if (found.size > 0 && Date.now() - lastChange >= 1200) break;
-      await page.waitForTimeout(200).catch(() => {});
-    }
-    const sessionCookies = await ctx.cookies(url).catch(() => []);
-    const cookie = sessionCookies.map((c) => c.name + "=" + c.value).join("; ");
-    const userAgent = await page.evaluate(() => navigator.userAgent).catch(() => "");
-    return {
-      captures: [...found.values()].slice(0, 12).map((item) => ({
-        url: item.url,
-        headers: {
-          "User-Agent": item.headers["user-agent"] || userAgent,
-          "Referer": item.headers.referer || url,
-          "Origin": item.headers.origin || new URL(url).origin,
-          ...(cookie ? { "Cookie": cookie } : {})
-        }
-      })),
-      finalUrl: page.url()
-    };
-  } finally {
-    if (page) await page.close().catch(() => {});
-    releaseTab();
-  }
-}
 
 async function close() {
   await resetKeptPages();
@@ -388,4 +313,4 @@ async function close() {
   if (ctx) await ctx.close().catch(() => {});
 }
 
-module.exports = { execute, captureMedia, warmUp, resetKeptPages, close, getCookies, getUserAgent };
+module.exports = { execute, warmUp, resetKeptPages, close, getCookies, getUserAgent };
