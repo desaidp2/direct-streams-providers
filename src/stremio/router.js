@@ -451,6 +451,19 @@ async function resolveStreams(type, rawId, baseUrl) {
       }
     }
 
+    // Display ordering: all non-Torbox providers first by advertised quality,
+    // then Torbox. Stable sorting preserves provider order within each quality tier
+    // and preserves Torbox's original upstream order.
+    const displayRank = (stream) => {
+      if (/\\bTORBOX\\b/i.test(String(stream && stream.name || ""))) return 5;
+      const value = [stream && stream.title, stream && stream.name].filter(Boolean).join(" ").toUpperCase();
+      if (/\\b(?:4K|2160P?)\\b|\\bUHD\\b/.test(value)) return 0;
+      if (/\\b(?:1080P?|FHD)\\b|FULL[ -]?HD/.test(value)) return 1;
+      if (/\\b(?:720P?|HD)\\b/.test(value)) return 2;
+      return 3;
+    };
+    streams.sort((a, b) => displayRank(a) - displayRank(b));
+
     return { streams };
   } catch (err) {
     console.error("[StremioRouter] Error resolving streams:", err);
