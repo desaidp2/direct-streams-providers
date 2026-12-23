@@ -674,10 +674,17 @@ async function finish(streamUrl) {
       console.warn(`[vidfast] ${msg}, continuing with the master playlist`);
     }
   }
+  const quality = maxResolution >= 2160 ? "4K"
+    : maxResolution >= 1440 ? "1440p"
+    : maxResolution >= 1080 ? "1080p"
+    : maxResolution >= 720 ? "720p"
+    : "Auto";
   return {
     url: streamUrl,
     headers: { "User-Agent": userAgent, Referer: pageUrl, Origin: pageOrigin },
     server: "VidFast",
+    quality,
+    resolution: maxResolution ? maxResolution + "p" : "",
     subtitles,
   };
 }
