@@ -4,7 +4,7 @@
 // PlavioHD's own Stremio addon performs source extraction; this adapter forwards
 // its direct stream rows and preserves release metadata, URLs and request headers.
 const BASE = "https://hd.plavio.site";
-const SOURCES = ["Movies4u", "MoviesDrive", "MoviesHunt"];
+const SOURCES = ["MoviesHunt"];
 const QUALITIES = [2160, 1080, 720, 480, 360];
 const TOKEN_JSON = JSON.stringify({ providers: SOURCES, qset: QUALITIES });
 const TOKEN = Buffer.from(TOKEN_JSON, "utf8").toString("base64url");
