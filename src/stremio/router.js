@@ -336,7 +336,7 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   const isAtlantic = providerTag === "Atlantic";
   const isArrowTV = providerTag === "ArrowTV";
   const isLabServerProvider = providerTag === "RiveStream" || providerTag === "FrameXTV" || providerTag === "VidFast" || providerTag === "MovieBox";
-  const isNewLabProvider = ["VidRock", "4KHDHub", "HDPlay4u", "DahmerMovies", "DahmerMovies-TV"].includes(providerTag);
+  const isNewLabProvider = ["VidRock", "4KHDHub", "HDPlay4u", "DahmerMovies", "DahmerMovies-TV", "PlavioHD"].includes(providerTag);
 
   const cinejoyServer = isCinejoy
     ? String(s.name || "")
@@ -398,13 +398,15 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   const atlanticDetails = `🌊 ${atlanticServer ? atlanticServer.toUpperCase() + "  •  " : ""}ATLANTIC  •  🎞️ HLS`;
   const arrowServer = String(s.name || "").replace(/^ArrowTV\\s*[-·|]?\\s*/i, "").trim();
   const arrowDetails = `🏹 ${arrowServer ? arrowServer.toUpperCase() + "  •  " : ""}ARROTV  •  ${movieNerdsQualityIcon} ${qualityLabel}  •  🎞️ HLS`;
-  const newLabProviderIcon = ({ VidRock: "🪨", "4KHDHub": "💎", HDPlay4u: "▶️", DahmerMovies: "🎞️", "DahmerMovies-TV": "📺" })[providerTag] || "🎬";
+  const newLabProviderIcon = ({ VidRock: "🪨", "4KHDHub": "💎", HDPlay4u: "▶️", DahmerMovies: "🎞️", "DahmerMovies-TV": "📺", PlavioHD: "🔎" })[providerTag] || "🎬";
   const newLabQualityIcon = /\\b(?:4K|2160P?)\\b/.test(allQualityText) ? "💎"
     : /\\b(?:1080P?|FHD)\\b|FULL[ -]?HD/.test(allQualityText) ? "⭐"
     : /\\b(?:720P?|HD)\\b/.test(allQualityText) ? "🎥"
     : /\\b(?:576|480|360)P?\\b/.test(allQualityText) ? "📼" : "📺";
   const newLabSizeLabel = formatTorboxSize(torboxSizeBytes(s));
   const newLabDetails = `${newLabProviderIcon} ${providerTag.toUpperCase()}  •  ${newLabQualityIcon} ${qualityLabel}${newLabSizeLabel ? "  •  📦 " + newLabSizeLabel : ""}  •  ${String(s.title || s.name || "STREAM").trim()}`;
+  const plavioSource = String(s.name || "").match(/MoviesHunt/i) ? "MOVIESHUNT" : String(s.name || "").replace(/^PlavioHD\s*[•·-]?\s*/i, "").trim().toUpperCase() || "PLAVIOHD";
+  const plavioDetails = `🔎 ${plavioSource}  •  ${newLabQualityIcon} ${qualityLabel}${newLabSizeLabel ? "  •  📦 " + newLabSizeLabel : ""}  •  ${String(s.title || "STREAM").trim()}`;
   // 4KHDHub supplies a structured release card in title/description. Present its
   // useful release metadata compactly rather than repeating the full card text.
   const hubRawTitle = String(s.title || s.name || "STREAM");
@@ -425,6 +427,8 @@ function toStremioStream(s, providerTag, baseUrl, subMemo) {
   const hubFormattedTitle = hubPrimaryLine + "\n" + hubDetails;
   const displayTitle = providerTag === "4KHDHub" && !s.externalUrl
     ? hubFormattedTitle + subCount
+    : providerTag === "PlavioHD" && !s.externalUrl
+      ? plavioDetails + subCount
     : isNewLabProvider && !s.externalUrl
       ? newLabDetails + subCount
     : (isCinejoy || isShuttleTV) && !s.externalUrl
